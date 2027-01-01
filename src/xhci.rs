@@ -26,14 +26,14 @@ const EV_COMMAND: u32 = 33;
 const RING_TRBS: usize = 256;
 /// This TRB and the next are parts of one transfer.
 const TRB_CHAIN: u32 = 1 << 4;
-/// The most `bulk_chain` moves at once.
+/// The most `bulk_start` moves at once.
 pub const CHAIN: usize = 64 << 10;
 
 fn page() -> u64 {
     frames::alloc_frame().expect("out of memory for USB")
 }
 
-/// Memory for `bulk_chain`.
+/// Memory for `bulk_start`.
 pub fn chain_pages() -> Vec<u64> {
     (0..CHAIN / 4096).map(|_| page()).collect()
 }
@@ -144,7 +144,16 @@ pub struct Controller {
     usb2_ports: Vec<u8>,
     /// Events that arrived while waiting for a different one.
     pending: Vec<Trb>,
+    /// Devices whose events `poll` leaves there (slots).
+    left: Vec<u8>,
     pub log: Vec<String>,
+}
+
+/// A transfer under way (`bulk_start`): where its parts are on the ring.
+pub struct Sent {
+    places: Vec<u64>,
+    len: usize,
+    read: bool,
 }
 
 /// One attached USB device that we use.
@@ -359,7 +368,7 @@ impl Controller {
             ev_index: 0,
             ev_cycle: 1,
             usb2_ports,
-            pending: Vec::new(),
+            pending: Vec::new(), left: Vec::new(),
             log: Vec::new(),
         };
 
@@ -1128,7 +1137,6 @@ pub struct Usb {
     keyboards: Vec<(usize, Keyboard)>,
     pub bluetooth: Option<crate::bluetooth::Link>,
     pub net: Option<crate::usbnet::Nic>,
-    pub storage: Vec<crate::usbstorage::Disk>,
 }
 
 pub static USB: spin::Mutex<Option<Usb>> = spin::Mutex::new(None);
@@ -1140,8 +1148,13 @@ impl Usb {
     /// reassembled into HCI events.
     pub fn poll(&mut self, keys: &mut Vec<Key>) {
         for ci in 0..self.controllers.len() {
+            let mut left = Vec::new();
             while let Some(e) = self.controllers[ci].next_event() {
                 if e.kind() != EV_TRANSFER {
+                    continue;
+                }
+                if self.controllers[ci].left.contains(&e.slot()) {
+                    left.push(e);
                     continue;
                 }
                 let ep = ((e.control >> 16) & 0x1F) as u8;
@@ -1200,6 +1213,7 @@ impl Usb {
                     bt.flush_outgoing(c);
                 }
             }
+            self.controllers[ci].pending.extend(left);
         }
     }
 }
@@ -1297,6 +1311,8 @@ pub fn suspend() -> String {
     if GIVEN_UP.load(core::sync::atomic::Ordering::SeqCst) {
         return String::from("USB is off");
     }
+    // (A drive finishes what it is doing first.)
+    let _drives = crate::usbstorage::pause();
     let mut g = USB.lock();
     let Some(u) = g.as_mut() else { return String::from("no USB") };
     SUSPENDED.store(true, core::sync::atomic::Ordering::SeqCst);
@@ -1351,6 +1367,10 @@ static GIVEN_UP: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool
 
 pub fn held_by(thread: u64) -> bool {
     HOLDER.load(core::sync::atomic::Ordering::SeqCst) == thread
+}
+
+pub fn given_up() -> bool {
+    GIVEN_UP.load(core::sync::atomic::Ordering::SeqCst)
 }
 
 pub fn give_up() {
@@ -1421,7 +1441,7 @@ impl Controller {
     }
 
     /// Open an interface's bulk IN and OUT endpoints for synchronous use (no read queued;
-    /// see `bulk_recv`). Transfers are at most 4096 bytes.
+    /// see `bulk_start`).
     pub fn open_bulk_sync(&mut self, dev: &mut Device, iface: u8) -> Option<(IntIn, IntIn)> {
         let i = dev.interfaces.iter().find(|i| i.number == iface && i.bulk_in.is_some() && i.bulk_out.is_some())?.clone();
         let (bin, bout) = (i.bulk_in?, i.bulk_out?);
@@ -1430,35 +1450,10 @@ impl Controller {
         Some((rx, tx))
     }
 
-    /// Read up to `len` (at most 4096) bytes from a bulk IN endpoint and wait for them.
-    pub fn bulk_recv(&mut self, ep: &mut IntIn, len: usize, ms: u64) -> Result<Vec<u8>, String> {
-        let len = len.min(4096) as u32;
-        let addr = ep.ring.push(Trb { param: ep.buf, status: len, control: TRB_NORMAL << 10 | 1 << 5 | 1 << 2 });
-        self.ring(ep.slot, ep.dci as u32);
-        let (slot, dci) = (ep.slot, ep.dci);
-        match self.wait_event(ms, |e| e.kind() == EV_TRANSFER && e.slot() == slot && ((e.control >> 16) & 0x1F) as u8 == dci && e.param == addr) {
-            Some(e) if e.code() == 1 || e.code() == 13 => {
-                let got = len.saturating_sub(e.status & 0xFF_FFFF) as usize;
-                let mut v = vec![0u8; got];
-                unsafe { core::ptr::copy_nonoverlapping(ep.buf as *const u8, v.as_mut_ptr(), got) };
-                Ok(v)
-            }
-            Some(e) => {
-                let code = e.code();
-                let r = self.recover_ep(slot, dci, &ep.ring);
-                Err(alloc::format!("bulk read failed, code {code} {r}"))
-            }
-            None => {
-                let r = self.recover_ep(slot, dci, &ep.ring);
-                Err(alloc::format!("bulk read timed out {r}"))
-            }
-        }
-    }
-
-    /// One transfer of `len` bytes (at most `CHAIN`) on a bulk endpoint, through `pages`:
-    /// `out` to the device, or what it sent, which may be less than `len`. (A wait for each
+    /// Queue one transfer of `len` bytes (at most `CHAIN`) on a bulk endpoint, through `pages`:
+    /// `out` to the device, or what it sends. `bulk_end` looks for its end. (A wait for each
     /// 4 KB of it took most of the time: with busy processors every one cost a time slice.)
-    pub fn bulk_chain(&mut self, ep: &mut IntIn, pages: &[u64], len: usize, out: Option<&[u8]>, ms: u64) -> Result<Vec<u8>, String> {
+    pub fn bulk_start(&mut self, ep: &mut IntIn, pages: &[u64], len: usize, out: Option<&[u8]>) -> Result<Sent, String> {
         let n = len.div_ceil(4096);
         if n == 0 || n > pages.len() || out.is_some_and(|o| o.len() != len) {
             return Err(String::from("bulk transfer of a wrong size"));
@@ -1485,27 +1480,55 @@ impl Controller {
         // SAFETY: the TRB just written.
         unsafe { w32(first + 12, r32(first + 12) ^ 1) };
         self.ring(ep.slot, ep.dci as u32);
+        Ok(Sent { places, len, read: out.is_none() })
+    }
+
+    /// Has the transfer `sent` on `ep` ended? What came, if it was a read: maybe less than
+    /// asked for. It is waited for up to half a millisecond, or not at all, never asleep: USB
+    /// is locked. `late`: give it up if not.
+    pub fn bulk_end(&mut self, ep: &IntIn, pages: &[u64], sent: &Sent, wait: bool, late: bool) -> Option<Result<Vec<u8>, String>> {
         let (slot, dci) = (ep.slot, ep.dci);
-        let e = self.wait_event(ms, |e| e.kind() == EV_TRANSFER && e.slot() == slot && ((e.control >> 16) & 0x1F) as u8 == dci && places.contains(&e.param));
+        let Sent { places, len, read } = sent;
+        let soon = time::rdtsc() + time::tsc_per_ms() / 2;
+        let mut others = Vec::new();
+        let e = loop {
+            match self.next_event() {
+                Some(e) if e.kind() == EV_TRANSFER && e.slot() == slot && ((e.control >> 16) & 0x1F) as u8 == dci && places.contains(&e.param) => break Some(e),
+                Some(e) => {
+                    if e.kind() == EV_TRANSFER {
+                        others.push(e);
+                    }
+                }
+                None if wait && time::rdtsc() < soon => relax(),
+                None => break None,
+            }
+        };
+        self.pending.extend(others);
         match e {
-            Some(e) if e.code() == 1 || e.code() == 13 && out.is_none() => {
-                if out.is_some() {
-                    return Ok(Vec::new());
+            None if !late => None,
+            Some(e) if e.code() == 1 || e.code() == 13 && *read => {
+                if !read {
+                    return Some(Ok(Vec::new()));
                 }
                 let at = places.iter().position(|&p| p == e.param).unwrap_or(0);
-                let got = at * 4096 + part(at).saturating_sub((e.status & 0xFF_FFFF) as usize);
+                let got = at * 4096 + (len - at * 4096).min(4096).saturating_sub((e.status & 0xFF_FFFF) as usize);
                 let mut v = Vec::with_capacity(got);
                 for (i, &p) in pages.iter().enumerate().take(got.div_ceil(4096)) {
                     // SAFETY: as above; the device is done with them.
                     v.extend_from_slice(unsafe { core::slice::from_raw_parts(p as *const u8, (got - i * 4096).min(4096)) });
                 }
-                Ok(v)
+                Some(Ok(v))
             }
             e => {
                 let r = self.recover_ep(slot, dci, &ep.ring);
-                Err(e.map_or_else(|| alloc::format!("bulk transfer timed out {r}"), |e| alloc::format!("bulk transfer failed, code {} {r}", e.code())))
+                Some(Err(e.map_or_else(|| alloc::format!("bulk transfer timed out {r}"), |e| alloc::format!("bulk transfer failed, code {} {r}", e.code()))))
             }
         }
+    }
+
+    /// The events of this device are for a thread that looks for them itself: `poll` leaves them.
+    pub fn leave_to_it(&mut self, slot: u8) {
+        self.left.push(slot);
     }
 
     /// Clear a stalled endpoint on the device side (CLEAR_FEATURE ENDPOINT_HALT) and
@@ -1621,7 +1644,7 @@ pub fn start() -> Result<String, String> {
         return Err(String::from("no controller found"));
     }
     let what = alloc::format!("{} controllers, {} keyboards and mice, {} drives", controllers.len(), keyboards.len(), storage_devices.len());
-    *USB.lock() = Some(Usb { controllers, keyboards, bluetooth: None, net: None, storage: Vec::new() });
+    *USB.lock() = Some(Usb { controllers, keyboards, bluetooth: None, net: None });
     sched::spawn_named("USB", poll_loop);
     *WAITING.lock() = Waiting { net: net_device, bluetooth: bt_device, storage: storage_devices };
     tell(&report);

@@ -78,6 +78,9 @@ pub fn look(low: u64) {
     if free >= low / 2 {
         return;
     }
+    if crate::nt::live::forget_web_files() > LEAST / 2 {
+        return;
+    }
     if close_one(if free < low / 4 { How::Urgent } else { How::Short }).is_some() {
         // Its memory comes back in a moment: the next one only if that isn't enough.
         let until = time::uptime_ms() + 3000;

@@ -189,7 +189,7 @@ pub fn contain(info: &core::panic::PanicInfo) {
     let me = sched::current_id();
     let Some(k) = (DESKTOP + 1..STEPS.len()).find(|&k| STEPS[k].thread.load(Ordering::SeqCst) == me) else { return };
     // USB goes with it if it held that; not when our own disk is there.
-    if xhci::held_by(me) {
+    if xhci::held_by(me) || crate::usbstorage::held_by(me) {
         if !bootdev::booted().0 {
             return;
         }

@@ -189,6 +189,11 @@ fn volume() -> Result<fat::Volume, u32> {
     fat::stick_volume().map_err(|_| ERROR_PATH_NOT_FOUND)
 }
 
+/// Is the disk that programs' files are on a USB stick?
+pub fn on_usb() -> bool {
+    volume().is_ok_and(|v| v.disk() != crate::disks::SSD)
+}
+
 /// Map an error text from the FAT code to a Windows error code.
 fn code(e: &str) -> u32 {
     match e {
@@ -245,6 +250,7 @@ pub fn write_file(path: &str, data: &[u8]) -> Result<(), u32> {
 
 /// Write a file of `len` bytes, asking `fill(from, out)` for its contents a piece at a time.
 pub fn write_file_with(path: &str, len: usize, fill: impl Fn(usize, &mut [u8])) -> Result<(), u32> {
+    crate::disks::note_save(path, len);
     volume()?.write_path_with(path, len, fill).map_err(|e| code(&e))
 }
 
