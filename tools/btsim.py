@@ -503,6 +503,8 @@ class Sim:
         self.naming = None
         self.accept, self.ssp, self.events = [], False, 0
         self.listens = False # for devices that call
+        self.crowd = []      # other Low Energy devices near: (address, advertising data, dBm)
+        self.turns = 0
         self.jobs = queue.PriorityQueue()
         self.count = 0
         self.lock = threading.RLock()
@@ -566,6 +568,10 @@ class Sim:
 
     def advertise(self):
         k = self.keyboard
+        for _ in range(min(3, len(self.crowd)) if self.scan else 0):
+            a, ad, dbm = self.crowd[self.turns % len(self.crowd)]
+            self.turns += 1
+            self.event(0x3E, bytes([2, 1, 0, 1]) + a + bytes([len(ad)]) + ad + bytes([dbm & 0xFF]))
         if k.handle is not None or not k.awake:
             return
         if self.scan and k.pairing:

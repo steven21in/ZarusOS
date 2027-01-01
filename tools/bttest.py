@@ -137,10 +137,30 @@ def main():
         done = said("Pretend Speaker is connected; it takes SBC, 48/44.1 kHz, stereo")
         # By hand: Settings > Bluetooth, Scan, the speaker in the list, Pair.
         link.run("settings bluetooth")
+        # A room full of strong strangers, and a weak keyboard (2027-01-01: it was cut off
+        # at the list's end).
+        sim.crowd = [(bytes([i, 7, 7, 7, 7, 0xC7]), b"\x02\x01\x06", -40 - i) for i in range(20)]
+        sim.crowd.append((bytes([0x55, 7, 7, 7, 7, 0xC7]), b"\x02\x01\x05\x03\x19\xc1\x03\x08\x09Far Key", -95))
         tap(3)
         wait(lambda: "Bluetooth devices:" in serial().rsplit("> bt scan", 1)[1], "Scan in the window")
         time.sleep(1.5)
         picture("1-scan")
+        # (Row 100 is the paired keyboard; then what can be paired: the speaker, the far keyboard.)
+        tap(102)
+        picture("1b-far-keyboard")
+        rows = lambda: {int(t["name"][4:-1]) for t in link.state()["targets"] if re.fullmatch(r"Net\(1\d\d\)", t["name"])}
+        before = rows()
+        check(102 in before and 125 not in before, f"more devices than fit {sorted(before)}")
+        x, y = uitest.find_target(link.state(), "@Net(104)")
+        for _ in range(8):
+            link.run(f"tap {x} {y} {x} {y - 250}")
+            time.sleep(1.5)
+        picture("1c-scrolled")
+        check(125 in rows() and 101 not in rows(), f"the list scrolls to its end {sorted(rows())}")
+        for _ in range(8):
+            link.run(f"tap {x} {y} {x} {y + 250}")
+            time.sleep(1.5)
+        check(101 in rows(), "and back")
         tap(101)
         picture("2-speaker")
         tap(410)

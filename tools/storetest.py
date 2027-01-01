@@ -677,7 +677,12 @@ def addon(m):
     m.link.run("store page daybreak")
     until("the page doesn't open", page="daybreak", checking="0")
     shot("daybreak")
+    # (Slowly at first, for a look at how far it is.)
+    Web.pause = 0.1 if real else 0.5
     tap("@Store:Main(0)")
+    time.sleep(6)
+    shot("coming")
+    Web.pause = 0.0
     m.wait("Windows programs 9.0 installed", 240)
     m.wait("Daybreak 1.0.0 installed", 90)
     until("still busy", busy="0")

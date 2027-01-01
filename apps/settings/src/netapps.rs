@@ -6,6 +6,7 @@
 //! commands (`wifi ...`, `bt ...`), like the rest of the apps; looks (tab, filter,
 //! selection) stay here. Redrawn every second while open.
 
+use super::scrolllist as sl;
 use super::*;
 use crate::at_net::{TABS, FILTERS, SORT_BY_NAME, QUERY, WIFI_PICK, BT_PICK};
 use alloc::collections::VecDeque;
@@ -27,6 +28,8 @@ const RED: Color = Color(0xFF, 0x45, 0x3A);
 const ORANGE: Color = Color(0xFF, 0x9F, 0x0A);
 const PURPLE: Color = Color(0xBF, 0x5A, 0xF2);
 const TEAL: Color = Color(0x40, 0xC8, 0xE0);
+/// Rows that can be tapped: as many as there are codes from ROW on.
+const ROWS: usize = 100;
 const PICKED: Color = Color(0x1E, 0x3E, 0x6E);
 const BTN_BLUE: Color = Color(0x16, 0x35, 0x5E);
 const BTN_RED: Color = Color(0x4A, 0x1E, 0x22);
@@ -47,14 +50,34 @@ pub(super) fn paint(d: &mut Desk, app: u8, bgc: Color) {
     let mut ui = Ui::new(d, bgc);
     if app == 0 {
         sample_rates();
-        wifi(&mut ui);
+        wifi(d, &mut ui);
     } else {
         crate::bluetooth::refresh();
-        bluetooth(&mut ui);
+        bluetooth(d, &mut ui);
     }
     let hits = core::mem::take(&mut ui.hits);
     // The list's own hits after the window buttons, so those still win.
     d.app_hits.extend(hits);
+}
+
+/// The list of networks or devices heard, from `y` to `bottom` in the card at `x`, `w` wide:
+/// `total` rows `step` apart. `view`: another page, search or filter starts at the top;
+/// `looks`: what the rows say, so that a picture kept for scrolling isn't shown too long.
+/// Rows go from `y - frac`; `sl::end` after them, and then the card's other parts.
+fn heard(d: &mut Desk, u: &mut Ui, x: usize, y: usize, w: usize, bottom: usize, total: usize, step: usize, view: String, looks: String) -> sl::Shown {
+    static LAST: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+    let mut last = LAST.lock();
+    if last.0 != view {
+        sl::reset(sl::RADIO);
+    }
+    if last.0 != view || last.1 != looks {
+        sl::forget(sl::RADIO);
+    }
+    *last = (view, looks);
+    drop(last);
+    // (What is above the list keeps its touch areas: `end` cuts only those that follow.)
+    d.app_hits.append(&mut u.hits);
+    sl::layout(d, sl::RADIO, x + u.pad() / 4, y, w - u.pad() / 2, bottom.saturating_sub(y), total, step, 1, CELL_BG)
 }
 
 fn sample_rates() {
@@ -447,7 +470,7 @@ fn security_name(s: &str) -> &'static str {
     }
 }
 
-fn wifi(u: &mut Ui) {
+fn wifi(d: &mut Desk, u: &mut Ui) {
     let a = u.win;
     let pad = u.pad();
     let (x0, x1) = (a.x + pad, a.x + a.w - pad);
@@ -504,7 +527,7 @@ fn wifi(u: &mut Ui) {
     let cw = x1 - x0;
     let lw = (cw * 9 / 25).max(u.bar * 9).min(cw / 2);
     let gap = pad / 2 + 4;
-    wifi_list_card(u, x0, y, lw, bottom - y, link.as_ref(), off);
+    wifi_list_card(d, u, x0, y, lw, bottom - y, link.as_ref(), off);
 
     // Right: tabs and cards.
     let rx = x0 + lw + gap;
@@ -560,7 +583,7 @@ fn wifi(u: &mut Ui) {
     }
 }
 
-fn wifi_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Option<&crate::wifi::LinkInfo>, off: bool) {
+fn wifi_list_card(d: &mut Desk, u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Option<&crate::wifi::LinkInfo>, off: bool) {
     let pad = u.pad();
     aa_round(x, y, w, h, u.bar / 3, CELL_BG, u.bg);
     let ix = x + pad * 2 / 3;
@@ -570,6 +593,7 @@ fn wifi_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Opti
     u.text(ix, yy, "Networks", colors::TEXT, CELL_BG, true, true);
     let age = match crate::wifi::scan_age_ms() {
         _ if off => String::new(),
+        _ if crate::wifi::scanning() => String::from("Scanning..."),
         Some(ms) if ms < 60_000 => format!("Scanned {} s ago", ms / 1000),
         Some(ms) => format!("Scanned {} min ago", ms / 60_000),
         None => String::from("Not scanned yet"),
@@ -612,15 +636,21 @@ fn wifi_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Opti
     let pick = WIFI_PICK.lock().clone();
     let rh = u.small.val() * 2 + u.bar / 3;
     let icon = u.small.val() + 4;
-    let mut rows = Vec::new();
     if list.is_empty() {
-        let t = if crate::wifi::scan_age_ms().is_none() { "Scanning..." } else { "No networks match." };
+        let t = match () {
+            _ if crate::wifi::scanning() => "Looking for networks...",
+            _ if !crate::wifi::networks_full().is_empty() => "No networks match.",
+            _ if crate::wifi::scan_age_ms().is_none() => "Tap Scan to look for networks.",
+            _ => "No networks heard. Tap Scan to look again.",
+        };
         u.text(ix, yy, t, colors::DIM, CELL_BG, false, false);
     }
-    for n in list.iter() {
-        if yy + rh > list_bottom {
-            break;
-        }
+    let view = format!("wifi {} {} {q}", FILTERS[0].load(Ordering::Relaxed), SORT_BY_NAME.load(Ordering::Relaxed));
+    let looks = list.iter().fold(format!("{pick:?} {joined:?}"), |t, n| t + &format!("{} {} {} {};", n.ssid, n.rssi, n.channel, n.aps.len()));
+    let sh = heard(d, u, x, yy, w, list_bottom, list.len(), rh + 2, view, looks);
+    let riw = iw.min((x + pad / 4 + sh.w + 2).saturating_sub(ix + pad * 5 / 12));
+    yy -= sh.frac;
+    for (k, n) in list.iter().enumerate().skip(sh.first).take(sh.count) {
         let is_joined = joined == Some(n.ssid.as_str()) && !n.ssid.is_empty();
         let picked = match &pick {
             Some(p) => *p == n.ssid,
@@ -628,7 +658,7 @@ fn wifi_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Opti
         };
         let row_bg = if picked { tint(PICKED) } else { CELL_BG };
         if picked {
-            aa_round(x + pad / 4, yy, w - pad / 2, rh, u.bar / 5, tint(PICKED), CELL_BG);
+            aa_round(x + pad / 4, yy, sh.w, rh, u.bar / 5, tint(PICKED), CELL_BG);
         }
         let ty = yy + (rh - 2 * u.small.val() - 4) / 2;
         u.bars(ix, ty + 2, icon, signal_bars(n.rssi), if is_joined { accent() } else { colors::TEXT }, row_bg);
@@ -636,9 +666,9 @@ fn wifi_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Opti
         let dbm = format!("{} dBm", n.rssi);
         let dw = u.width(&dbm, false, false);
         let name = if n.ssid.is_empty() { String::from("Hidden network") } else { n.ssid.clone() };
-        let nw = (ix + iw).saturating_sub(nx + dw + pad / 2);
+        let nw = (ix + riw).saturating_sub(nx + dw + pad / 2);
         u.text(nx, ty, &u.fit(&name, nw, false, true), if n.ssid.is_empty() { colors::DIM } else { colors::TEXT }, row_bg, false, true);
-        u.text(ix + iw - dw, ty, &dbm, colors::DIM, row_bg, false, false);
+        u.text(ix + riw - dw, ty, &dbm, colors::DIM, row_bg, false, false);
         let mut sub = format!("{}    {}    ch {}", if n.security == "open" { "Open" } else { n.security }, band(n.mhz), n.channel);
         if n.aps.len() > 1 {
             sub += &format!("    {} APs", n.aps.len());
@@ -646,14 +676,18 @@ fn wifi_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, link: Opti
         let sy = ty + u.small.val() + 4;
         let tag = if is_joined { "Connected" } else if crate::wifi::saved_networks().iter().any(|s| s.0 == n.ssid) { "Saved" } else { "" };
         let tw = u.width(tag, false, true);
-        u.text(nx, sy, &u.fit(&sub, (ix + iw).saturating_sub(nx + tw + pad / 2), false, false), colors::DIM, row_bg, false, false);
+        u.text(nx, sy, &u.fit(&sub, (ix + riw).saturating_sub(nx + tw + pad / 2), false, false), colors::DIM, row_bg, false, false);
         if !tag.is_empty() {
-            u.text(ix + iw - tw, sy, tag, if is_joined { GREEN } else { colors::DIM }, row_bg, false, true);
+            u.text(ix + riw - tw, sy, tag, if is_joined { GREEN } else { colors::DIM }, row_bg, false, true);
         }
-        u.hit(x, yy, w, rh, ROW + rows.len() as u16);
-        rows.push(n.ssid.clone());
+        if k < ROWS {
+            u.hit(x + pad / 4, yy, sh.w, rh, ROW + k as u16);
+        }
         yy += rh + 2;
     }
+    d.app_hits.append(&mut u.hits);
+    sl::end(d);
+    let rows: Vec<String> = list.iter().take(ROWS).map(|n| n.ssid.clone()).collect();
     tell_rows(Rows::Wifi, &rows);
 
     // Join other network.
@@ -1071,11 +1105,16 @@ fn pairable(kind: &str) -> bool {
     kind.starts_with("Keyboard") || kind == "Input device"
 }
 
+/// Whether Zarus OS can pair it.
+fn pairs(n: &crate::bluetooth::Nearby) -> bool {
+    pairable(n.kind) && n.le || is_speaker(n)
+}
+
 fn short_addr(a: &[u8; 6]) -> String {
     format!("{:02X}:{:02X}:..:{:02X}", a[5], a[4], a[0])
 }
 
-fn bluetooth(u: &mut Ui) {
+fn bluetooth(d: &mut Desk, u: &mut Ui) {
     let a = u.win;
     let pad = u.pad();
     let (x0, x1) = (a.x + pad, a.x + a.w - pad);
@@ -1119,7 +1158,7 @@ fn bluetooth(u: &mut Ui) {
     let cw = x1 - x0;
     let lw = (cw * 9 / 25).max(u.bar * 9).min(cw / 2);
     let gap = pad / 2 + 4;
-    bt_list_card(u, x0, y, lw, bottom - y, dev.as_ref());
+    bt_list_card(d, u, x0, y, lw, bottom - y, dev.as_ref());
     let rx = x0 + lw + gap;
     let rw = x1 - rx;
     let pick = *BT_PICK.lock();
@@ -1159,7 +1198,7 @@ fn bluetooth(u: &mut Ui) {
     }
 }
 
-fn bt_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, dev: Option<&crate::bluetooth::PairedDevice>) {
+fn bt_list_card(d: &mut Desk, u: &mut Ui, x: usize, y: usize, w: usize, h: usize, dev: Option<&crate::bluetooth::PairedDevice>) {
     let pad = u.pad();
     aa_round(x, y, w, h, u.bar / 3, CELL_BG, u.bg);
     let ix = x + pad * 2 / 3;
@@ -1236,14 +1275,25 @@ fn bt_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, dev: Option<
     let f = FILTERS[1].load(Ordering::Relaxed);
     u.chips(ix, yy, &BT_FILTERS, f as usize, FILTER);
     yy += u.small.val() + u.bar / 4 + pad / 2;
-    for n in near.iter().filter(|n| bt_matches(n.kind, f) && !speakers.iter().any(|s| s.addr == n.addr)) {
-        if yy + rh > bottom {
-            break;
-        }
+    // What can be paired comes first, devices without a name last; the strongest first in each.
+    let mut list: Vec<&crate::bluetooth::Nearby> = near.iter().filter(|n| bt_matches(n.kind, f) && !speakers.iter().any(|s| s.addr == n.addr)).collect();
+    list.sort_by_key(|n| match () {
+        _ if pairs(n) => 0,
+        _ if pairable(n.kind) || n.kind == "Mouse" => 1,
+        _ if !n.name.is_empty() => 2,
+        _ => 3,
+    });
+    let looks = list.iter().fold(format!("{pick:?}"), |t, n| t + &format!("{} {:?} {} {};", n.name, n.addr, n.kind, n.rssi));
+    let scan = left.is_some();
+    let sh = heard(d, u, x, yy, w, bottom, list.len(), rh + 2, format!("bt {f} {scan}"), looks);
+    let riw = iw.min((x + pad / 4 + sh.w + 2).saturating_sub(ix + pad * 5 / 12));
+    yy -= sh.frac;
+    let first = rows.len();
+    for (k, n) in list.iter().enumerate().skip(sh.first).take(sh.count) {
         let picked = pick == Some(n.addr);
         let row_bg = if picked { tint(PICKED) } else { CELL_BG };
         if picked {
-            aa_round(x + pad / 4, yy, w - pad / 2, rh, u.bar / 5, tint(PICKED), CELL_BG);
+            aa_round(x + pad / 4, yy, sh.w, rh, u.bar / 5, tint(PICKED), CELL_BG);
         }
         let usable = pairable(n.kind) || n.kind == "Mouse" || is_speaker(n);
         u.device_icon(ix, yy + (rh - icon) / 2, icon, n.kind, if usable { colors::TEXT } else { colors::DIM }, row_bg);
@@ -1253,15 +1303,19 @@ fn bt_list_card(u: &mut Ui, x: usize, y: usize, w: usize, h: usize, dev: Option<
         let bars_w = u.small.val();
         let ty = yy + (rh - 2 * u.small.val() - 4) / 2;
         let name = if n.name.is_empty() { String::from("(no name)") } else { n.name.clone() };
-        u.text(nx, ty, &u.fit(&name, (ix + iw).saturating_sub(nx + dw + bars_w + pad), false, true), colors::TEXT, row_bg, false, true);
-        u.bars(ix + iw - dw - bars_w - pad / 3, ty, u.small.val(), signal_bars(n.rssi), colors::TEXT, row_bg);
-        u.text(ix + iw - dw, ty, &dbm, colors::DIM, row_bg, false, false);
+        u.text(nx, ty, &u.fit(&name, (ix + riw).saturating_sub(nx + dw + bars_w + pad), false, true), colors::TEXT, row_bg, false, true);
+        u.bars(ix + riw - dw - bars_w - pad / 3, ty, u.small.val(), signal_bars(n.rssi), colors::TEXT, row_bg);
+        u.text(ix + riw - dw, ty, &dbm, colors::DIM, row_bg, false, false);
         let sub = format!("{}    {}    {}", n.kind, if n.le { "LE" } else { "classic" }, short_addr(&n.addr));
-        u.text(nx, ty + u.small.val() + 4, &u.fit(&sub, (ix + iw).saturating_sub(nx), false, false), colors::DIM, row_bg, false, false);
-        u.hit(x, yy, w, rh, ROW + rows.len() as u16);
-        rows.push(Some(n.addr));
+        u.text(nx, ty + u.small.val() + 4, &u.fit(&sub, (ix + riw).saturating_sub(nx), false, false), colors::DIM, row_bg, false, false);
+        if first + k < ROWS {
+            u.hit(x + pad / 4, yy, sh.w, rh, ROW + (first + k) as u16);
+        }
         yy += rh + 2;
     }
+    d.app_hits.append(&mut u.hits);
+    sl::end(d);
+    rows.extend(list.iter().take(ROWS - first).map(|n| Some(n.addr)));
     tell_rows(Rows::Bluetooth, &rows);
 }
 
@@ -1403,7 +1457,7 @@ fn nearby_cards(u: &mut Ui, x: usize, y: usize, w: usize, bottom: usize, n: &cra
     let ch = (pad * 2 + u.small.val() + 6 * u.line_h()).min(bottom.saturating_sub(y));
     let iy = u.card(x, y, w, ch, "NEARBY DEVICE", IOS_BLUE);
     let speaker = is_speaker(n);
-    let usable = pairable(n.kind) && n.le || speaker;
+    let usable = pairs(n);
     let rows = [
         ("Name", if n.name.is_empty() { String::from("(it didn't say)") } else { n.name.clone() }, t),
         ("Type", String::from(n.kind), t),

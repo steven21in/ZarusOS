@@ -303,6 +303,7 @@ parts! {
         fn options(ssid: &str) -> crate::wifi::Options;
         fn saved_networks() -> Vec<(String, crate::wifi::Options)>;
         fn scan_age_ms() -> Option<u64>;
+        fn scanning() -> bool;
         fn signal() -> (Option<i32>, Vec<i8>);
         fn started() -> bool;
         fn test_result() -> (bool, Vec<(bool, String)>);

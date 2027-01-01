@@ -28,8 +28,8 @@ use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, Ordering};
 use spin::Mutex;
 
-/// (Kept once it runs: Face ID shouldn't wait for it to start.)
-pub static DRIVER: Helper = Helper::new(Def { file: sysfiles::CAMDRV, word: "camdrv", tag: "[camera]", idle_ms: 0, job_ms: 10_000, per_second: 1 << 20, source: |_| None });
+/// (It stays while a camera is on, also when nobody asks for a picture, and a little longer.)
+pub static DRIVER: Helper = Helper::new(Def { file: sysfiles::CAMDRV, word: "camdrv", tag: "[camera]", idle_ms: 30_000, busy: || ON.load(Ordering::SeqCst), job_ms: 10_000, per_second: 1 << 20, source: |_| None });
 
 const MISSING: &str = "the camera driver (CAMDRV.EXE) is missing or doesn't start: update Zarus OS";
 const BROKE: &str = "the camera driver stopped";
