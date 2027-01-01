@@ -4,9 +4,9 @@ r"""Make the file people write to a USB stick to try Zarus OS and install it (an
 
     python3 tools/mkimage.py [-o FILE.iso] [--download] [--no-build]
 
---download   fetch what isn't in the repository first: the block lists, Face ID's networks
-             and, where the browser is in this repository, its engine (`zarus.py feeds`,
-             `models`, `engine`)
+--download   fetch what isn't in the repository first: the protection lists everyone gets
+             (the signed ones in zStore), Face ID's networks and, where the browser is in
+             this repository, its engine (`zarus.py models`, `engine`)
 --no-build   use the kernel already in target/image/
 
 Only the Python standard library is needed, plus Rust for the kernel, which is built without
@@ -81,8 +81,40 @@ def has_browser():
 
 
 def download():
-    for what in (["engine"] if has_browser() else []) + ["feeds", "models"]:
+    for what in (["engine"] if has_browser() else []) + ["models"]:
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "zarus.py"), what], check=True)
+    protection()
+
+
+def protection():
+    """The signed protection lists (tools/zstore.py lists), into target/protect/."""
+    import hashlib
+    import urllib.request
+    import zstore
+    folder = os.path.join(ROOT, "target", "protect")
+    os.makedirs(folder, exist_ok=True)
+    get = lambda url: urllib.request.urlopen(url, timeout=120).read()
+    signed = os.path.join(folder, "lists.txt")
+    with open(signed, "wb") as f:
+        f.write(get(f"{zstore.RAW}/lists.txt"))
+    print(zstore.zsign("checklists", signed, *zstore.built_in()))
+    with open(signed, encoding="utf-8") as f:
+        lines = [ln.split(" ") for ln in f.read().split("\n--\n", 1)[1].splitlines() if ln.startswith("file ")]
+    for _, name, size, sha, url in lines:
+        to = os.path.join(folder, zarus.PROTECT[name])
+        if os.path.exists(to) and zstore.fetch(to) == (int(size), sha):
+            continue
+        d = get(url)
+        if (len(d), hashlib.sha256(d).hexdigest()) != (int(size), sha):
+            sys.exit(f"{url} isn't the file that was signed.")
+        with open(to, "wb") as f:
+            f.write(d)
+
+
+def lists():
+    """{name: file} of the protection lists: the ones that may be passed on (target/protect/),
+    never this PC's own (target/feeds/)."""
+    return {n: os.path.join(ROOT, "target", "protect", f) for n, f in zarus.PROTECT.items()}
 
 
 def contents(kernel=None):
@@ -98,7 +130,8 @@ def contents(kernel=None):
         files[name] = zarus.lzma.decompress(data) if src.endswith(".xz") else data
 
     add("EFI/BOOT/BOOTX64.EFI", kernel)
-    for name, src in zarus.SYSFILES + zarus.models_sysfiles():
+    protect = lists()
+    for name, src in [f for f in zarus.SYSFILES if f[0] not in protect] + list(protect.items()) + zarus.models_sysfiles():
         if name in OURS_ONLY | TESTS or name.startswith(ADDON) or (not browser and name.startswith(("BROWSER.", "ENGINE/"))):
             continue
         if os.path.exists(os.path.join(ROOT, src)):

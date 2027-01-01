@@ -4,7 +4,7 @@
 use super::*;
 use alloc::vec;
 use crate::{cleanup, nettime, prefs, signins, zones};
-use super::codes::setpages::{TAB, PICK, CMD, LEVEL, TRIES, KEEP, CAM, FWMODE, SLEEP, LOOK, TRIED, MODE, PREF, MESSAGE, RELEASE, ZONES_BY, MONTH, SET_DATE, TYPING, AUTO_TIME, CLOCK, DAY, FORGET, TICK, CLEAN, SOUND, GPU_USE, INSTALL, RESTART, UPDATE};
+use super::codes::setpages::{TAB, PICK, CMD, LEVEL, TRIES, KEEP, CAM, FWMODE, SLEEP, LOOK, TRIED, MODE, PREF, MESSAGE, RELEASE, ZONES_BY, MONTH, SET_DATE, TYPING, AUTO_TIME, CLOCK, DAY, FORGET, TICK, CLEAN, SOUND, GPU_USE, INSTALL, RESTART, REMOVE, TO_WINDOWS, UPDATE};
 pub(super) use super::codes::setpages::SHORTCUT;
 
 #[path = "lookpage.rs"]
@@ -243,6 +243,16 @@ pub(super) fn tap(d: &mut Desk, code: u16) {
                 return;
             }
         }
+        REMOVE => {
+            if crate::accounts::is_admin() {
+                ask_remove(d);
+            }
+            return;
+        }
+        TO_WINDOWS => {
+            crate::ui::type_line("windows");
+            return;
+        }
         RESTART => {
             super::power_action("reboot");
             return;
@@ -384,6 +394,19 @@ fn ask_install(d: &mut Desk) {
     super::super::ask_in(d, &title, &body, "Install", move || {
         crate::ssdinstall::run(place);
         look_for_room();
+        *PLACE.lock() = Some(crate::ssdinstall::find());
+        crate::files::refresh_drives();
+        redraw_soon();
+    });
+}
+
+/// Take the system off the SSD: only when the page has found ours there.
+fn ask_remove(d: &mut Desk) {
+    use crate::OS_NAME;
+    let Some(crate::ssdinstall::Place::Ours(n)) = PLACE.lock().clone() else { return };
+    let body = format!("Its partition of {} is deleted, with all files, accounts and settings in it. Windows and every other partition stay, and so does this USB stick. This can't be undone.", crate::files::size_text(n * 512));
+    super::super::ask_in(d, &format!("Remove {OS_NAME} from the SSD?"), &body, "Remove", || {
+        crate::ssdinstall::remove();
         *PLACE.lock() = Some(crate::ssdinstall::find());
         crate::files::refresh_drives();
         redraw_soon();

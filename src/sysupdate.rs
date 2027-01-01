@@ -24,7 +24,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering::Relaxed};
 use spin::Mutex;
 pub use zlist::system::Release;
 use zlist::system::{self, KERNEL, Part};
@@ -137,7 +137,8 @@ pub fn open() -> bool {
 }
 
 pub fn may_reach(host: &str) -> bool {
-    crate::store::github(host) || setup().host.as_deref() == Some(host)
+    // (zStore's, for the protection lists: listsync.rs.)
+    crate::store::may_reach(host) || setup().host.as_deref() == Some(host)
 }
 
 // ---- what is kept ----
@@ -177,7 +178,7 @@ fn keep(v: &Volume, n: &Notes) -> Result<(), String> {
     v.write_path(NOTES, t.as_bytes())
 }
 
-fn today() -> String {
+pub fn today() -> String {
     time::date().map_or(String::new(), |(y, m, d, _)| format!("{y}-{m:02}-{d:02}"))
 }
 
@@ -271,6 +272,8 @@ pub fn piece(d: &[u8]) -> Result<(), String> {
 /// Where the pieces go.
 enum Coming {
     List(Vec<u8>),
+    /// A protection list (listsync.rs): how many bytes it may have.
+    Bytes(Vec<u8>, usize),
     Files(Files),
 }
 static COMING: Mutex<Option<Coming>> = Mutex::new(None);
@@ -294,6 +297,12 @@ impl Coming {
             Coming::List(v) if v.len() + d.len() > zlist::LIST_MAX => Err(String::from("The update list is too long.")),
             Coming::List(v) => {
                 v.extend_from_slice(d);
+                Ok(())
+            }
+            Coming::Bytes(v, most) if v.len() + d.len() > *most => Err(String::from("More came than was asked for.")),
+            Coming::Bytes(v, _) => {
+                v.extend_from_slice(d);
+                FAR.store(v.len() as u64, Relaxed);
                 Ok(())
             }
             Coming::Files(f) => f.take(d),
@@ -344,6 +353,51 @@ impl Files {
 
 const NOT_SIGNED: &str = "What came is not what was signed, so it isn't used.";
 
+/// How far `bytes` is.
+static FAR: AtomicU64 = AtomicU64::new(0);
+
+/// Fetch what is at `url` into memory: a list (`size` 0), or a file of that size. `far` hears
+/// how many bytes came. For listsync.rs, which has the turn.
+pub fn bytes(url: &str, size: u64, far: &mut dyn FnMut(u64)) -> Result<Vec<u8>, String> {
+    let most = if size == 0 { zlist::LIST_MAX } else { size as usize };
+    FAR.store(0, Relaxed);
+    *COMING.lock() = Some(Coming::Bytes(Vec::with_capacity(size as usize), most));
+    let done = Arc::new(Mutex::new(None));
+    let (url, out) = (String::from(url), done.clone());
+    let _ = sched::spawn(move || {
+        let r = crate::user::getprog::fetch(&url, 0, 0);
+        *out.lock() = Some(r);
+    });
+    let r = loop {
+        if let Some(r) = done.lock().take() {
+            break r;
+        }
+        if size != 0 {
+            far(FAR.load(Relaxed));
+        }
+        sched::sleep_ms(250);
+    };
+    let came = COMING.lock().take();
+    r?;
+    match came {
+        Some(Coming::Bytes(v, _)) => Ok(v),
+        _ => Err(String::from("Nothing came.")),
+    }
+}
+
+/// Only one thing is fetched at a time.
+pub fn take_turn() -> bool {
+    let mine = !BUSY.swap(true, Relaxed);
+    if mine {
+        STOP.store(false, Relaxed);
+    }
+    mine
+}
+
+pub fn give_turn() {
+    BUSY.store(false, Relaxed);
+}
+
 /// Look what the newest version is.
 fn look() -> Result<(), String> {
     let before = NOW.lock().stage;
@@ -364,7 +418,7 @@ fn look() -> Result<(), String> {
 }
 
 /// What the fetcher says of an address with nothing at it (apps/common/src/http.rs).
-const GONE: &str = "This isn't there any more.";
+pub const GONE: &str = "This isn't there any more.";
 
 /// The newest version on the list, its day and the list's number. None: no version has been
 /// put there yet.
@@ -636,7 +690,7 @@ fn settle(v: &Volume) {
     }
 }
 
-fn online() -> bool {
+pub fn online() -> bool {
     [Iface::Wifi, Iface::Usb].into_iter().any(|i| inet::address(i).is_some())
 }
 

@@ -74,8 +74,10 @@ def make_pack(files, out):
     """All files one after the other: the kernel, then the rest by size (what is big
     changes least often and comes last). Returns their lines for the list."""
     lines = []
+    # (The protection lists come every day by themselves: newer ones would be overwritten.)
+    lists = {"ZARUS/" + n for n in mkimage.lists()}
     with open(out, "wb") as f:
-        for name in sorted(files, key=lambda n: (n != KERNEL, len(files[n]), n)):
+        for name in sorted(files.keys() - lists, key=lambda n: (n != KERNEL, len(files[n]), n)):
             d = files[name]
             if d:  # (an empty file can't be sent, and nothing needs one)
                 f.write(d)
@@ -204,6 +206,8 @@ def main():
         lacks.append("the browser's engine")
     if "ZARUS/MODELS/FACEREC.BIN" not in files:
         lacks.append("Face ID's networks")
+    if any("ZARUS/" + n not in files for n in mkimage.lists()):
+        lacks.append("the protection lists")
     if lacks:
         print(f"Without {' and '.join(lacks)}: fine to look at, but not to release.")
         if not a.files:

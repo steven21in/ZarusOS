@@ -838,7 +838,37 @@ def wanted(source, path):
     return True
 
 
-def compile_sources(sources, log=print):
+# ---- which rules may be given to other people ----
+
+# What a rule's own "license" may say. (Most say nothing: then the set's licence counts.)
+OPEN = re.compile(r"Detection[ -]Rule[ -]License|BSD|\bMIT\b|CC BY 4\.0|licenses/by/4\.0|open-government-licence|volexity/threat-intel", re.I)
+# A licence's own words above the rules; these have to go along.
+GRANT = re.compile(r"Redistribution and use in source and binary forms|Permission is hereby granted|Licensed under the Apache License, Version 2\.0")
+CLOSED = re.compile(r"by-nc|non-?commercial|licen[sc]e\s*[:=]\s*\"?\s*GPL|GNU (Lesser |Affero )?General Public", re.I)
+
+
+def notices(src):
+    """The licence texts in a file of rules; None: not clear that it may be passed on."""
+    out = []
+    comments = re.findall(r"/\*.*?\*/", src, re.S) + re.findall(r"(?:^[ \t]*//[^\n]*\n)+", src, re.M)
+    for c in comments:
+        if CLOSED.search(c):
+            return None
+        if GRANT.search(c):
+            out.append(re.sub(r"^[ \t]*(//|/?\*+/?)?[ \t]?", "", c, flags=re.M).replace("*/", "").strip())
+        elif re.search(r"\bcopyright\b(?!.*Florian Roth)", re.sub(r"LegalCopyright.*", "", c), re.I) and not re.search(r"[{}$]", c):
+            return None
+    return list(dict.fromkeys(out))
+
+
+def may_pass_on(meta):
+    licence = meta.get("license", meta.get("License", ""))
+    return bool(OPEN.search(licence)) if licence else not any(k.lower() == "copyright" for k in meta) and "(c)" not in meta.get("author", "")
+
+
+def compile_sources(sources, log=print, credits=None):
+    """`credits`: a list; then only rules that may be passed on are taken, and the licence
+    texts that have to go with them are added to it."""
     import yara_x
     rules, strings, variants_out, names = [], [], [], bytearray()
     rule_ids = {}
@@ -850,6 +880,11 @@ def compile_sources(sources, log=print):
             if not wanted(source, path):
                 continue
             src = open(path, encoding="utf-8", errors="replace").read()
+            texts = notices(src) if credits is not None else []
+            if texts is None:
+                skipped["file that may not be passed on"] = skipped.get("file that may not be passed on", 0) + 1
+                continue
+            before = len(rules)
             try:
                 yara_x.compile(src)
             except Exception:  # noqa: BLE001 - needs externals, or YARA-X refuses it
@@ -858,6 +893,8 @@ def compile_sources(sources, log=print):
             local_rules = {}
             for flags, name, meta, stext, ctext in split_rules(src):
                 try:
+                    if credits is not None and not may_pass_on(meta):
+                        raise Skip("rule that may not be passed on")
                     if "global" in flags:
                         raise Skip("global rule")
                     parsed = parse_strings(stext)
@@ -893,11 +930,13 @@ def compile_sources(sources, log=print):
                 names += label
                 rule_ids[name] = rid
                 local_rules[name] = rid
+            if texts and len(rules) > before:
+                credits += [f"{source}, {os.path.basename(path)}:\n\n{t}" for t in texts]
     return rules, strings, variants_out, bytes(names), atoms_exact, atoms_nocase, skipped
 
 
-def write(out_path, head, sources, log=print):
-    rules, strings, vs, names, ax, an, skipped = compile_sources(sources, log)
+def write(out_path, head, sources, log=print, credits=None):
+    rules, strings, vs, names, ax, an, skipped = compile_sources(sources, log, credits)
     code_blob, tok_blob = bytearray(), bytearray()
     rule_tab = bytearray()
     for code, noff, nlen, private in rules:

@@ -189,9 +189,24 @@ impl Ui {
         self.width(label, false, true) + self.bar * 2 / 3
     }
 
+    /// The height of a header with a switch and buttons under it, a gap between them. `icon`:
+    /// what its left half needs.
+    pub(super) fn head_h(&self, icon: usize) -> usize {
+        icon.max(self.switch_h() + self.bar / 4 + self.button_h())
+    }
+
+    /// The space under such a header: a taller one takes up to half of it, so lists keep their rows.
+    pub(super) fn head_gap(&self, icon: usize, pad: usize) -> usize {
+        pad - (self.head_h(icon) - icon).min(pad / 2)
+    }
+
+    fn switch_h(&self) -> usize {
+        self.small.val() + 8
+    }
+
     /// An on/off switch with its code.
     pub(super) fn switch(&mut self, x: usize, y: usize, on: bool, under: Color, code: u16) -> usize {
-        let h = self.small.val() + 8;
+        let h = self.switch_h();
         let r = toggle(x, y, h, on, under);
         self.hits.push((Rect { x: r.x.saturating_sub(6), y: r.y.saturating_sub(6), w: r.w + 12, h: r.h + 12 }, Target::Net(code)));
         r.w
@@ -470,6 +485,7 @@ fn wifi(u: &mut Ui) {
     let bw = ba.map_or(0, |t| u.button_w(t)) + bb.map_or(0, |t| u.button_w(t) + pad / 2);
     let right_w = bw.max(u.width("Wi-Fi", false, true) + u.bar * 2);
     let hh = u.header(x0, y, 3, IOS_BLUE, &title, dot, &status, (x1 - x0).saturating_sub(right_w + pad));
+    let (hh, gap) = (u.head_h(hh), u.head_gap(hh, pad));
     let rx = x1 - right_w;
     u.text(rx, y + 4, "Wi-Fi", colors::TEXT, u.bg, false, true);
     let sw = u.small.val() * 13 / 8 + 13;
@@ -482,7 +498,7 @@ fn wifi(u: &mut Ui) {
     if let Some(t) = bb {
         u.button(bx, by, t, colors::TEXT, IOS_FILL, u.bg, HDR_B);
     }
-    y += hh + pad;
+    y += hh + gap;
 
     // Left: the network list.
     let cw = x1 - x0;

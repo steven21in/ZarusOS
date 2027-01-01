@@ -109,13 +109,14 @@ fn window(u: &mut Ui, live: bool) {
     let main = if looks.is_some() { "Improve recognition" } else { "Set up Face ID" };
     let right_w = u.button_w(main).max(u.width("Face unlock", false, true) + u.bar * 2);
     let hh = u.header(x0, y, 6, PURPLE, "Face ID", dot, &status, (x1 - x0).saturating_sub(right_w + pad));
+    let (hh, gap) = (u.head_h(hh), u.head_gap(hh, pad));
     u.text(x1 - right_w, y + 4, "Face unlock", colors::TEXT, u.bg, false, true);
     let sw = u.small.val() * 13 / 8 + 13;
     u.switch(x1 - sw, y, o.lock_screen && looks.is_some(), u.bg, HDR_TOGGLE);
     let by = y + hh - u.button_h();
     let bw = u.button_w(main);
     u.button(x1 - bw, by, main, accent(), tint(BTN_BLUE), u.bg, HDR_MAIN);
-    y += hh + pad;
+    y += hh + gap;
 
     // Left: the camera card. Full-size picture when it fits, else half size.
     let cw = x1 - x0;

@@ -201,6 +201,7 @@ impl Put for crate::ssdinstall::Stage {
             Working(what, far) => (1u8, what, far).put(to),
             Done => 2u8.put(to),
             Failed(why) => (3u8, why).put(to),
+            Removed => 4u8.put(to),
         }
     }
 }

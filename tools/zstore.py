@@ -9,6 +9,9 @@ r"""zStore from the owner's PC: its keys, and putting a version of an app on its
     python tools/zstore.py release draw --store C:\dev\zstore
         after an app's version went up: puts its file on GitHub (with `gh`, or tells what to
         do by hand), looks that it is really there, and signs the new list in the zstore folder.
+    python tools/zstore.py lists --store C:\dev\zstore
+        the newest lists of malware, its servers and its sites (only those everybody may pass
+        on: `zarus.py protect`), signed, for everybody's Update Now. As often as you like.
     python tools/zstore.py newkey --reserve E:\zstore-reserve.key --store C:\dev\zstore
         the everyday key was lost or seen by someone: makes a new one, and the list says so.
     python tools/zstore.py check --store C:\dev\zstore
@@ -363,6 +366,77 @@ def release(a):
     print(f"{a.app} {v} is on the list. Commit and push {a.store}: from then on zStore offers it.")
 
 
+LISTS_FIRST = "zarus-lists 1"
+
+
+def protection(a):
+    """The newest protection lists for everybody's Update Now (src/listsync.rs)."""
+    import zarus
+    folder = os.path.join(ROOT, "target", "protect")
+    if not a.no_download:
+        subprocess.run([sys.executable, os.path.join(ROOT, "tools", "zarus.py"), "protect"], check=True)
+    files = {n: os.path.join(folder, f) for n, f in zarus.PROTECT.items()}
+    gone = [f for f in files.values() if not os.path.exists(f)]
+    if gone:
+        stop("Missing: " + ", ".join(gone))
+    at = os.path.join(a.store, "lists.txt")
+    number, had = 0, {}
+    if os.path.exists(at):
+        with open(at, encoding="utf-8") as f:
+            for ln in f.read().split("\n--\n", 1)[1].splitlines():
+                p = ln.split(" ")
+                if p[0] == "number":
+                    number = int(p[1])
+                elif p[0] == "file":
+                    had[p[1]] = (int(p[2]), p[3], p[4])
+    number += 1
+    tag = f"lists-{number}"
+    url = f"https://github.com/{OWNER}/zstore/releases/download/{tag}"
+    lines, new = [], []
+    for name, path in files.items():
+        size, sha = fetch(path)
+        if had.get(name, ())[:2] == (size, sha):
+            lines.append(f"file {name} {size} {sha} {had[name][2]}")
+        else:
+            lines.append(f"file {name} {size} {sha} {url}/{os.path.basename(path)}")
+            new.append((path, size, sha))
+    if not new:
+        print("Nothing changed since the last ones.")
+        return
+    if shutil.which("gh"):
+        r = subprocess.run(["gh", "release", "create", tag, *(p for p, *_ in new), "--repo", f"{OWNER}/zstore", "--title", f"Protection lists {number}", "--notes", "For the firewall and the malware scanner of Zarus OS, which fetches them by itself. licenses.txt says whose work they are."])
+        if r.returncode:
+            print("(GitHub didn't take it. If these are there already, that is fine.)")
+    else:
+        print(f"Open https://github.com/{OWNER}/zstore/releases/new?tag={tag} , attach\n  " + "\n  ".join(p for p, *_ in new) + "\nand press Publish release once all are there: nothing can be added after that.")
+        input("Then press Enter here. ")
+    with tempfile.TemporaryDirectory() as d:
+        there = os.path.join(d, "there")
+        for path, size, sha in new:
+            u = f"{url}/{os.path.basename(path)}"
+            try:
+                with urllib.request.urlopen(u, timeout=60) as r, open(there, "wb") as f:
+                    shutil.copyfileobj(r, f)
+            except OSError as e:
+                stop(f"{u} can't be fetched ({e}). Nothing was signed.")
+            if fetch(there) != (size, sha):
+                stop(f"What is at {u} is another file than the one made here. Nothing was signed.")
+        body = os.path.join(d, "body")
+        text = f"number {number}\ndate {datetime.date.today()}\n" + "\n".join(lines) + "\n"
+        with open(body, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        sig = zsign("lists", EVERYDAY, body)
+    # (After a change of keys both lists name the new one.)
+    key = read_list(a.store)[0]
+    with open(at + ".new", "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join([LISTS_FIRST, *([key] if key else []), f"sig {sig}", "--"]) + "\n" + text)
+    with open(os.path.join(a.store, ".gitattributes"), "w", newline="\n") as f:
+        f.write("* -text\n")
+    print("Checked: " + zsign("checklists", at + ".new", *built_in()))
+    os.replace(at + ".new", at)
+    print(f"Commit and push {a.store}: from then on every Zarus OS gets them, once a day or with Update Now.")
+
+
 def newkey(a):
     reserve, n, _ = built_in()
     old, number, apps = read_list(a.store)
@@ -386,11 +460,13 @@ def check(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
-    for name, f, wants in [("keys", keys, ("reserve",)), ("release", release, ("app", "store")), ("newkey", newkey, ("reserve", "store")), ("check", check, ("store",))]:
+    for name, f, wants in [("keys", keys, ("reserve",)), ("release", release, ("app", "store")), ("lists", protection, ("store",)), ("newkey", newkey, ("reserve", "store")), ("check", check, ("store",))]:
         p = sub.add_parser(name)
         p.set_defaults(f=f)
         for w in wants:
             p.add_argument(w if w == "app" else "--" + w, **({} if w == "app" else {"required": True}))
+        if name == "lists":
+            p.add_argument("--no-download", action="store_true", help="take what is in target/protect/")
     a = ap.parse_args()
     if getattr(a, "store", None) and not os.path.isdir(os.path.join(a.store, ".git")):
         stop(f"{a.store} isn't a copy of the zstore repository (git clone https://github.com/{OWNER}/zstore).")

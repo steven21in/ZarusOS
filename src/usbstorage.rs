@@ -14,6 +14,8 @@ pub struct Disk {
     pub controller: usize,
     dev: Device,
     rx: IntIn,
+    /// Memory for what goes to and comes from it.
+    pages: Vec<u64>,
     tx: IntIn,
     tag: u32,
     pub block_size: usize,
@@ -42,16 +44,16 @@ impl Disk {
         let mut data = Vec::new();
         let mut stalled = false;
         if let Some(out) = data_out {
-            for chunk in out.chunks(4096) {
-                if let Err(e) = c.bulk_send_wait(&mut self.tx, chunk, 5000) {
+            for chunk in out.chunks(xhci::CHAIN) {
+                if let Err(e) = c.bulk_chain(&mut self.tx, &self.pages, chunk.len(), Some(chunk), 5000) {
                     c.clear_halt(&mut self.dev, &self.tx);
                     return Err(format!("write: {e}"));
                 }
             }
         } else {
             while data.len() < data_in {
-                let want = (data_in - data.len()).min(4096);
-                match c.bulk_recv(&mut self.rx, want, 5000) {
+                let want = (data_in - data.len()).min(xhci::CHAIN);
+                match c.bulk_chain(&mut self.rx, &self.pages, want, None, 5000) {
                     Ok(part) => {
                         let short = part.len() < want;
                         data.extend_from_slice(&part);
@@ -135,7 +137,7 @@ pub fn start(controller: usize, mut dev: Device) -> Vec<String> {
     let opened = xhci::with_usb(|u| {
         let c = &mut u.controllers[controller];
         let (rx, tx) = c.open_bulk_sync(&mut dev, iface).ok_or("could not open its endpoints")?;
-        let mut disk = Disk { controller, dev, rx, tx, tag: 0, block_size: 512, blocks: 0, name: String::new() };
+        let mut disk = Disk { controller, dev, rx, tx, pages: xhci::chain_pages(), tag: 0, block_size: 512, blocks: 0, name: String::new() };
         let inq = disk.command(c, &[0x12, 0, 0, 0, 36, 0], 36, None).map_err(|e| format!("inquiry: {e}"))?;
         if inq.len() >= 32 {
             let text: String = inq[8..32].iter().map(|&b| if b.is_ascii_graphic() { b as char } else { ' ' }).collect();

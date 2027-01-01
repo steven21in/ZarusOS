@@ -180,6 +180,9 @@ FONTS_DEB = ("http://archive.ubuntu.com/ubuntu/pool/universe/w/wine/fonts-wine_9
              "7dcb227d236eed96c707f532dd498ef227da27b2950ee49bbea37efc309e2bcc")
 WINE_NLS = ["locale", "l_intl", "sortdefault", "normnfc", "normnfd", "c_1252", "c_437", "c_850", "c_20127", "c_28591"]
 ENGINE_DIR = os.path.join(ROOT, "target", "engine")
+# An engine built here (tools/buildengine.py), which `cycle` prefers. It isn't for others, so
+# whatever is made for the public takes ENGINE_DIR.
+OWN_ENGINE_DIR = os.path.join(ROOT, "target", "engine-own")
 WINE_DIR = os.path.join(ROOT, "target", "wine")
 # The version of the add-on "Windows programs" in zStore that holds them (tools/zstore.py).
 # When any of its files changes: 9.0.1 and so on.
@@ -607,7 +610,6 @@ def cmd_engine(args):
     url, sha = CEF_PACKAGE
     os.makedirs(ENGINE_DIR, exist_ok=True)
     print(f"downloading {url} (193 MB)")
-    lines = []
     with tempfile.TemporaryFile(dir=ENGINE_DIR) as pkg:
         req = urllib.request.Request(url, headers={"User-Agent": "ZarusOS-engine/1"})
         h = hashlib.sha256()
@@ -618,38 +620,52 @@ def cmd_engine(args):
         if h.hexdigest() != sha:
             sys.exit("the download doesn't match the expected SHA-256: not used")
         with zipfile.ZipFile(pkg) as z:
-            for src, name in CEF_FILES:
-                path = os.path.join(ENGINE_DIR, *name.split("/"))
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                h, size = hashlib.sha256(), 0
-                with z.open(src) as i, open(path, "wb") as o:
-                    while piece := i.read(1 << 20):
-                        h.update(piece)
-                        o.write(piece)
-                        size += len(piece)
-                lines.append(f"ENGINE/{name} {size} {h.hexdigest()}")
-    with open(os.path.join(ENGINE_DIR, "BIGFILES.TXT"), "w", newline="\n") as f:
+            keep_engine(ENGINE_DIR, CEF_FILES, z.open)
+
+
+def keep_engine(folder, files, read):
+    """Put the engine's `files`, (source, name) each, into `folder`, with their list
+    BIGFILES.TXT, which comes last."""
+    import hashlib
+    lines = []
+    if os.path.exists(os.path.join(folder, "BIGFILES.TXT")):
+        os.remove(os.path.join(folder, "BIGFILES.TXT"))
+    for src, name in files:
+        path = os.path.join(folder, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        h, size = hashlib.sha256(), 0
+        with read(src) as i, open(path, "wb") as o:
+            while piece := i.read(1 << 20):
+                h.update(piece)
+                o.write(piece)
+                size += len(piece)
+        lines.append(f"ENGINE/{name} {size} {h.hexdigest()}")
+    with open(os.path.join(folder, "BIGFILES.TXT"), "w", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"{len(lines)} files in {ENGINE_DIR}; the next `cycle` copies them to \\ZARUS\\ENGINE")
+    print(f"{len(lines)} files in {folder}; the next `cycle` copies them to \\ZARUS\\ENGINE")
 
 
 def publish_engine(dest):
-    """Put what `engine` made where the Surface fetches it (BIGFILES.TXT: `update` writes
-    these to disk as they arrive). Returns how many files."""
+    """Put what `engine` or tools/buildengine.py made where the Surface fetches it
+    (BIGFILES.TXT: `update` writes these to disk as they arrive). Returns how many files."""
+    own = os.path.exists(os.path.join(OWN_ENGINE_DIR, "BIGFILES.TXT"))
+    folder = OWN_ENGINE_DIR if own else ENGINE_DIR
+    if own:
+        print(f"the browser's engine is the one built here ({folder})")
     try:
-        with open(os.path.join(ENGINE_DIR, "BIGFILES.TXT")) as f:
+        with open(os.path.join(folder, "BIGFILES.TXT")) as f:
             lines = f.read().split("\n")
     except OSError:
         return 0
     names = [line.split(" ")[0] for line in lines if line]
     for name in names:
-        src = os.path.join(ENGINE_DIR, *name.split("/")[1:])
+        src = os.path.join(folder, *name.split("/")[1:])
         to = os.path.join(dest, *name.split("/"))
         os.makedirs(os.path.dirname(to), exist_ok=True)
         now = os.stat(src)
         if not os.path.exists(to) or (os.path.getsize(to), int(os.path.getmtime(to))) != (now.st_size, int(now.st_mtime)):
             shutil.copy2(src, to)
-    shutil.copy(os.path.join(ENGINE_DIR, "BIGFILES.TXT"), dest)
+    shutil.copy(os.path.join(folder, "BIGFILES.TXT"), dest)
     return len(names)
 
 
@@ -680,10 +696,17 @@ def cmd_wine32(args):
         sys.exit("some files were missing from the package")
 
 
+# Left out of the lists that other people get: Spamhaus gives DROP away free of charge, but
+# its terms (spamhaus.org/drop/terms) grant no licence and can be withdrawn at any time.
+NOT_FOR_OTHERS = {"spamhaus"}
+
+
 def cmd_feeds(args):
-    """Download the threat lists into target/feeds/ for the next `cycle` / `sysfiles`."""
+    """Download the threat lists into target/feeds/ for the next `cycle` / `sysfiles`.
+    With args.public into target/protect/, and only those that may be passed on."""
     import datetime
-    dest = os.path.join(ROOT, "target", "feeds")
+    public = getattr(args, "public", False)
+    dest = os.path.join(ROOT, "target", "protect" if public else "feeds")
     os.makedirs(dest, exist_ok=True)
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
     ok_all = True
@@ -691,7 +714,7 @@ def cmd_feeds(args):
         entries, used, got_names = [], [], set()
         key = os.environ.get("ABUSECH_AUTH_KEY", "").strip()
         for group, name, url, kind in feeds:
-            if group in got_names:
+            if group in got_names or (public and group in NOT_FOR_OTHERS):
                 continue  # a fallback of a source we already have
             if "{key}" in url:
                 if not key:
@@ -703,9 +726,10 @@ def cmd_feeds(args):
             except Exception as e:  # noqa: BLE001 - report and go on with the others
                 print(f"  {name}: {url.replace(key, '<key>') if key else url} failed: {str(e).replace(key, '<key>') if key else e}")
                 continue
-            if not got:
+            if not got and not (public and fname == "threatip.txt"):
                 print(f"  {name}: gave no entries")
                 continue
+            # (abuse.ch's list of command servers is empty on days when none is known.)
             got_names.add(group)
             if fname == "threatdn.txt":
                 have = set(entries)
@@ -724,12 +748,12 @@ def cmd_feeds(args):
                 print(f"  {name}: {len(got)} entries")
                 entries += got
             used.append(name)
-        if not entries:
+        if not entries and not used:
             ok_all = False
             print(f"{fname}: nothing downloaded; keeping the old file" if os.path.exists(os.path.join(dest, fname)) else f"{fname}: nothing downloaded")
             continue
         entries = sorted(set(entries))
-        head = [f"# source: {', '.join(used)}", f"# updated: {now}", "# Spamhaus DROP (c) The Spamhaus Project; abuse.ch data CC0; malware-filter CC0/MIT;",
+        head = [f"# source: {', '.join(used)}", f"# updated: {now}", ("" if public else "# Spamhaus DROP (c) The Spamhaus Project;\n") + "# abuse.ch data CC0; malware-filter CC0/MIT;",
                 "# Phishing.Database MIT; The Block List Project Unlicense/MIT."]
         if fname == "threatdn.txt":
             n = write_name_hashes(os.path.join(dest, fname), head, entries)
@@ -738,11 +762,12 @@ def cmd_feeds(args):
         with open(os.path.join(dest, fname), "w", newline="\n") as f:
             f.write("\n".join(head + [""] + entries) + "\n")
         print(f"{fname}: {len(entries)} entries -> {os.path.join(dest, fname)}")
-    if HAS_BROWSER and not fetch_adlists(dest, now):
+    if HAS_BROWSER and not public and not fetch_adlists(dest, now):
         ok_all = False
     if not cmd_malhash(dest, now, getattr(args, "malware_file", None)):
         ok_all = False
-    print("Now run `python tools/zarus.py cycle` (or `sysfiles`) to put them on the stick.")
+    if not public:
+        print("Now run `python tools/zarus.py cycle` (or `sysfiles`) to put them on the stick.")
     return 0 if ok_all else 1
 
 
@@ -899,8 +924,44 @@ RULE_SETS = [
 ]
 
 
+PROTECT_CREDITS = """Whose work the protection lists of Zarus OS are. Thank you to all of them.
+
+THREATIP.TXT  addresses of servers that command infected computers
+  abuse.ch Feodo Tracker (https://feodotracker.abuse.ch), CC0
+THREATDN.TXT  sites that spread malware or steal passwords, as short hashes of their names
+  abuse.ch URLhaus (https://urlhaus.abuse.ch) and ThreatFox (https://threatfox.abuse.ch), CC0
+  malware-filter's copy of URLhaus (https://gitlab.com/malware-filter/urlhaus-filter), CC0 and MIT
+  Phishing.Database (https://github.com/Phishing-Database/Phishing.Database), MIT,
+    Copyright (c) 2018-2026 Mitchell Krog, Nissar Chababy, Phishing.Database Contributors
+  The Block List Project (https://github.com/blocklistproject/Lists), Unlicense and MIT
+MALHASH.BIN   known malware files, as short hashes
+  abuse.ch MalwareBazaar (https://bazaar.abuse.ch), CC0
+RULES.BIN     patterns of malware, made from the rules below; each keeps its author's name
+  signature-base (https://github.com/Neo23x0/signature-base), Detection Rule License 1.1
+  ReversingLabs (https://github.com/reversinglabs/reversinglabs-yara-rules), MIT
+
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+Some rules name CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), the Apache License 2.0
+(LICENSE.TXT here) or the Open Government Licence 3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+MIT License, for Phishing.Database, malware-filter and The Block List Project:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+
+
 def cmd_rules(args):
-    """Fetch the rule sets (git) and make target/feeds/rules.bin for the next cycle."""
+    """Fetch the rule sets (git) and make target/feeds/rules.bin for the next cycle.
+    With args.public into target/protect/, only the rules that may be passed on, and with them
+    LICENSES.TXT: whose work all the lists there are."""
     import datetime
     import subprocess
     try:
@@ -928,11 +989,44 @@ def cmd_rules(args):
     if not sources:
         sys.exit("no rule sets")
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")
-    dest = os.path.join(ROOT, "target", "feeds")
+    public = getattr(args, "public", False)
+    dest = os.path.join(ROOT, "target", "protect" if public else "feeds")
     os.makedirs(dest, exist_ok=True)
     head = [f"# source: {', '.join(n for n, _ in sources)}", f"# updated: {now}"] + credits
-    yarac.write(os.path.join(dest, "rules.bin"), head, sources)
+    texts = [] if public else None
+    yarac.write(os.path.join(dest, "rules.bin"), head, sources, credits=texts)
+    if public:
+        for name, *_ in RULE_SETS:
+            with open(os.path.join(src_dir, name, "LICENSE"), encoding="utf-8") as f:
+                texts.insert(0, f"The rules of {name}:\n\n{f.read().strip()}")
+        with open(os.path.join(dest, "licenses.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(f"\n\n{'-' * 70}\n\n".join([PROTECT_CREDITS] + texts) + "\n")
+        return
     print("Now run `python tools/zarus.py cycle` (or `sysfiles`) to put them on the stick.")
+
+
+def cmd_protect(args):
+    """target/protect/: the lists for the image and for everybody's Update Now
+    (tools/zstore.py lists). All four, or it stops: an old one would be signed as new."""
+    dest = os.path.join(ROOT, "target", "protect")
+    # (The large list of malware files may be fetched only twice a day: what `feeds` got counts.)
+    ours, theirs = (os.path.join(ROOT, "target", d, "malhash.bin") for d in ("feeds", "protect"))
+    if os.path.exists(ours) and not (os.path.exists(theirs) and os.path.getmtime(theirs) > os.path.getmtime(ours)):
+        os.makedirs(dest, exist_ok=True)
+        with open(ours, "rb") as a, open(theirs, "wb") as b:
+            b.write(a.read())
+    args.public = True
+    began = time.time()
+    cmd_feeds(args)
+    cmd_rules(args)
+    old = [n for n in PROTECT.values() if not os.path.exists(os.path.join(dest, n)) or os.path.getmtime(os.path.join(dest, n)) < began - 2]
+    if old:
+        sys.exit("Not all lists came: " + ", ".join(old) + ". The lines above say why.")
+    print(f"All lists are in {dest}.")
+
+
+# What `protect` makes, by the names in \ZARUS\.
+PROTECT = {"THREATIP.TXT": "threatip.txt", "THREATDN.TXT": "threatdn.txt", "MALHASH.BIN": "malhash.bin", "RULES.BIN": "rules.bin", "LISTS/LICENSES.TXT": "licenses.txt"}
 
 
 CODE_SIGNING = "1.3.6.1.5.5.7.3.3"
@@ -1845,12 +1939,14 @@ def main():
     p.add_argument("--malware-file", help="use this MalwareBazaar SHA-256 export (.txt or .zip, downloaded by hand) instead of downloading it")
     sub.add_parser("roots", help="copy the publishers this PC's Windows trusts (for the install prompt's signature check); also done on every cycle")
     sub.add_parser("rules", help="download the malware pattern rules (signature-base, ReversingLabs) and convert them for the next cycle")
+    p = sub.add_parser("protect", help="download the same lists for other people (target/protect/): only what may be passed on")
+    p.add_argument("--malware-file", help="as with feeds")
     p = sub.add_parser("cycle", help="build, publish, reboot, show the boot log")
     p.add_argument("--no-build", action="store_true")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("--skip-uitest", action="store_true", help="install without running the UI tests in QEMU first")
     args = ap.parse_args()
-    rc = {"serve": cmd_serve, "log": cmd_log, "run": cmd_run, "reboot": cmd_reboot, "acpidump": cmd_acpidump, "getfile": cmd_getfile, "putfile": cmd_putfile, "putapp": cmd_putapp, "cycle": cmd_cycle, "sysfiles": cmd_sysfiles, "publish": cmd_publish, "feeds": cmd_feeds, "rules": cmd_rules, "roots": cmd_roots, "wine": cmd_wine, "wine32": cmd_wine32, "engine": cmd_engine, "models": cmd_models}[args.cmd](args)
+    rc = {"serve": cmd_serve, "log": cmd_log, "run": cmd_run, "reboot": cmd_reboot, "acpidump": cmd_acpidump, "getfile": cmd_getfile, "putfile": cmd_putfile, "putapp": cmd_putapp, "cycle": cmd_cycle, "sysfiles": cmd_sysfiles, "publish": cmd_publish, "feeds": cmd_feeds, "protect": cmd_protect, "rules": cmd_rules, "roots": cmd_roots, "wine": cmd_wine, "wine32": cmd_wine32, "engine": cmd_engine, "models": cmd_models}[args.cmd](args)
     # `feeds` returns 1 when a list failed: an exit code `serve` can read when it runs it.
     if isinstance(rc, int) and not isinstance(rc, bool):
         sys.exit(min(rc, 1))

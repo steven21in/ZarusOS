@@ -146,8 +146,27 @@ the stick as well as on the SSD, and your settings and files stay.
 
 ## Removing it
 
-Start Windows and open Terminal or Command Prompt as administrator. Disk Management can't delete
-this partition; `diskpart` can:
+**Two steps take it off the SSD again.** Save what you want to keep first: its files and settings go with it.
+
+1. Start from the USB stick (hold **Volume Down**, press Power) and open **Settings > Storage >
+   Partitions**. Tap **Remove...**, read the question, and tap **Remove**.
+
+   ![The question before it is removed](docs/install/remove.png)
+
+   This deletes the Zarus OS partition and its entry in the Surface's start menu, and nothing else.
+   Then tap **Restart into Windows**, and take the stick out.
+
+2. In Windows, give the space back: right-click Start, open **Disk Management**, right-click drive C:
+   and choose **Extend Volume**. (That works only if the free space comes right after C:.)
+
+Switch Secure Boot on again if you want it. As with any deleted partition, the files aren't
+overwritten: somebody with special tools could still find some until Windows uses the space.
+
+<details>
+<summary>Without the USB stick: with Windows' own diskpart</summary>
+
+Writing a new stick is easier and safer. If you can't, open Terminal or Command Prompt in Windows as
+administrator. Disk Management can't delete this partition; `diskpart` can:
 
 ```
 diskpart
@@ -160,9 +179,9 @@ delete partition override
 ```
 
 `N` is the partition with the size you gave it. **Check with `detail partition` that its label is
-ZARUSOS before the last line**: `diskpart` deletes whatever is selected, without asking. Then
-right-click C: in Disk Management and choose Extend Volume. (That works only if the free space
-comes right after C:.) Switch Secure Boot on again if you want it.
+ZARUSOS before the last line**: `diskpart` deletes whatever is selected, without asking.
+
+</details>
 
 ---
 

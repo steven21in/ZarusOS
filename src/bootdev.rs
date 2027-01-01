@@ -100,6 +100,34 @@ pub fn start_from(part: u32, f: &crate::nvme::Fence) -> bool {
     made && set_u16s("BootNext", &[ENTRY_NUM.load(Ordering::Relaxed) as u16])
 }
 
+/// Our partition `f` is gone: take the firmware's entry for it out, and out of the order.
+/// Only one with our name that points at this very partition. Without an entry for what isn't
+/// there any more, the firmware goes on to the next one, Windows Boot Manager.
+pub fn forget(f: &crate::nvme::Fence) {
+    let mut order = [0u16; 128];
+    let n = boot_order(&mut order);
+    let mut opt = [0u8; 1024];
+    for k in order[..n].iter().copied().chain(0..0x100) {
+        let ours = get_option(k, &mut opt).is_some_and(|len| {
+            let o = &opt[..len];
+            (desc_is(o, DESCRIPTION) || crate::oldnames::entry().is_some_and(|old| desc_is(o, old))) && o.windows(16).any(|w| w == f.guid)
+        });
+        if !ours {
+            continue;
+        }
+        let left: alloc::vec::Vec<u16> = order[..n].iter().copied().filter(|&x| x != k).collect();
+        if left.len() < n && !left.is_empty() {
+            set_u16s("BootOrder", &left);
+        }
+        let mut nb = [0u16; 12];
+        let gone = var_name(k, &mut nb).is_some_and(|name| runtime::set_variable(name, &VariableVendor::GLOBAL_VARIABLE, ATTRS, &[]).is_ok());
+        // (Asked for once after the install, and not started since.)
+        set_u16s("BootNext", &[]);
+        crate::println!("bootdev: firmware entry Boot{k:04X} {}", if gone { "removed" } else { "couldn't be removed" });
+        return;
+    }
+}
+
 /// A line for the start-up log about the boot entry, if anything was done.
 pub fn report() -> Option<alloc::string::String> {
     if NO_WINDOWS.load(Ordering::Relaxed) {

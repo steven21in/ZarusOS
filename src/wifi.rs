@@ -249,6 +249,7 @@ fn step_failed(e: &str) {
         e if e.contains("handshake") || e.contains("key frame") => "the password may be wrong",
         e if e.contains("DHCP") => "the router gave no address",
         e if e.contains("did not answer") => "the network did not answer",
+        e if stuck(e) => "the Wi-Fi chip doesn't answer",
         e if e.contains("refused") => "the network refused the connection",
         e => e.get(..e.char_indices().nth(40).map_or(e.len(), |(i, _)| i)).unwrap_or(e),
     };
@@ -2067,6 +2068,15 @@ impl Wifi {
         Ok(())
     }
 
+    /// `join`, and after one that failed the firmware is told at once that it is over.
+    fn join_or_leave(&mut self, bss: &Bss, pmk: Option<[u8; 32]>) -> Result<(), String> {
+        let r = self.join(bss, pmk);
+        if self.link.is_none() && !r.as_ref().is_err_and(|e| stuck(e)) {
+            self.leave();
+        }
+        r
+    }
+
     /// Join `bss`. `pmk` is needed for WPA2 networks.
     fn join(&mut self, bss: &Bss, pmk: Option<[u8; 32]>) -> Result<(), String> {
         if self.link.is_some() {
@@ -2340,7 +2350,12 @@ impl Wifi {
         note(String::from("handshake 1/4 received, 2/4 sent"));
 
         let m3 = loop {
-            let m = self.wait_eapol(bssid, 3000)?.ok_or("no handshake message 3 (wrong password?)")?;
+            // A router that doesn't like our answer says nothing, or ends it (reason 15 or 2):
+            // both mean that its password is another one.
+            let m = self
+                .wait_eapol(bssid, 6000)
+                .map_err(|e| format!("no handshake message 3 (wrong password?): {e}"))?
+                .ok_or("no handshake message 3 (wrong password?)")?;
             let i = u16::from_be_bytes([m[5], m[6]]);
             if i & 0x0100 == 0 {
                 // A repeated message 1: the AP did not get our answer. Send it again.
@@ -2604,6 +2619,15 @@ impl Wifi {
     }
 }
 
+static SERVING: AtomicBool = AtomicBool::new(false);
+
+/// There is a link: have it serviced. (After switching networks the loop already runs.)
+fn serve() {
+    if !SERVING.swap(true, Relaxed) {
+        sched::spawn_named("Wi-Fi", service_loop);
+    }
+}
+
 /// Keeps the connection serviced in the background.
 fn service_loop() {
     use crate::inet::{carry, carry_no_more, take_rest, Iface};
@@ -2614,7 +2638,12 @@ fn service_loop() {
         if let Some(mut g) = WIFI.try_lock() {
             match g.as_mut() {
                 Some(w) if w.link.is_some() => w.service(),
-                _ => return carry_no_more(Iface::Wifi),
+                _ => {
+                    carry_no_more(Iface::Wifi);
+                    // (While the chip is still locked: a link made after this starts a new loop.)
+                    SERVING.store(false, Relaxed);
+                    return;
+                }
             }
         }
     }
@@ -2674,12 +2703,12 @@ pub fn connect_command(name: &str) {
         return;
     };
     if bss.security == "open" {
-        start_join(bss, None);
+        start_join(bss, None, false);
         return;
     }
     if let Some((_, pmk)) = load_keys().into_iter().find(|(s, _)| s == name) {
         println!("Using the saved key for \"{name}\".");
-        start_join(bss, Some(pmk));
+        start_join(bss, Some(pmk), false);
         return;
     }
     if crate::desktop::ask_wifi_password(name) {
@@ -2708,23 +2737,24 @@ pub fn join_with_password(ssid: String, pass: String) {
     }
     let pmk = crypto::wpa_pmk(&bytes, ssid.as_bytes());
     bytes.fill(0);
-    forget_saved_cache();
-    match save_key(&ssid, &pmk) {
-        Ok(()) => println!("Key saved on the stick (the password itself is not stored)."),
-        Err(e) => println!("Could not save the key on the stick: {e}"),
-    }
     let Some(bss) = NETWORKS.lock().iter().filter(|b| b.ssid == ssid).max_by_key(|b| b.rssi).cloned() else { return };
-    start_join(bss, Some(pmk));
+    start_join(bss, Some(pmk), true);
 }
 
-fn start_join(bss: Bss, pmk: Option<[u8; 32]>) {
+/// Join in the background. `new`: the password was just typed; its key is kept once it worked.
+fn start_join(bss: Bss, pmk: Option<[u8; 32]>, new: bool) {
     println!("Connecting to \"{}\" on channel {}...", bss.ssid, bss.channel);
     sched::spawn(move || {
-        // Switching networks: the service loop already running carries on with the new link.
-        let had_link = WIFI.lock().as_ref().is_some_and(|w| w.link.is_some());
-        let result = WIFI.lock().as_mut().map(|w| w.join(&bss, pmk));
-        if !had_link && WIFI.lock().as_ref().is_some_and(|w| w.link.is_some()) {
-            sched::spawn_named("Wi-Fi", service_loop);
+        let result = with_chip(|w| w.join_or_leave(&bss, pmk));
+        if WIFI.lock().as_ref().is_some_and(|w| w.link.is_some()) {
+            serve();
+            if let (true, Some(pmk)) = (new, pmk) {
+                match save_key(&bss.ssid, &pmk) {
+                    Ok(()) => println!("Key saved (the password itself is not stored)."),
+                    Err(e) => println!("Could not save the key: {e}"),
+                }
+                forget_saved_cache();
+            }
         }
         match result {
             Some(Ok(())) => {}
@@ -2756,7 +2786,7 @@ fn auto_connect() {
         if WIFI.lock().as_ref().is_some_and(|w| w.link.is_some()) {
             return; // joined by hand meanwhile
         }
-        let list = match WIFI.lock().as_mut().map(|w| w.scan()) {
+        let list = match with_chip(|w| w.scan()) {
             Some(Ok(list)) => list,
             Some(Err(e)) => {
                 note(format!("scan for saved networks failed: {e}"));
@@ -2773,15 +2803,19 @@ fn auto_connect() {
         };
         note(format!("saved network \"{}\" in range, connecting (try {})", bss.ssid, attempt + 1));
         println!("Connecting to \"{}\" on channel {}...", bss.ssid, bss.channel);
-        let result = WIFI.lock().as_mut().map(|w| w.join(&bss, Some(pmk)));
+        let result = with_chip(|w| w.join_or_leave(&bss, Some(pmk)));
         if WIFI.lock().as_ref().is_some_and(|w| w.link.is_some()) {
-            sched::spawn_named("Wi-Fi", service_loop);
+            serve();
             return;
         }
         match result {
             Some(Err(e)) => {
                 note(format!("connect failed: {e}"));
                 step_failed(&e);
+                // (Twice, in case the router only was slow.)
+                if e.contains("wrong password") && attempt > 0 {
+                    return;
+                }
             }
             Some(Ok(())) => note(String::from("connect ended without a link")),
             None => return,
@@ -2899,7 +2933,65 @@ fn find_board_entry(want: &str) -> Option<&'static [u8]> {
     None
 }
 
-fn bring_up() -> Result<(), String> {
+impl Wifi {
+    /// Every page this one got from `dma_page`.
+    fn pages(&self) -> Vec<u64> {
+        let mut p = alloc::vec![self.bounce, self.bmi_req, self.bmi_resp, self.rx_ring, self.rx_idx];
+        for ce in &self.ce {
+            p.extend(ce.src.iter().chain(&ce.dst).map(|r| r.base));
+            p.extend(ce.dst.iter().flat_map(|r| &r.bufs));
+        }
+        p.extend(self.tx_pages.iter().flatten().chain(&self.rx_bufs).chain(&self.tx_pool));
+        // (Receive buffers are half a page each.)
+        p.iter_mut().for_each(|a| *a &= !4095);
+        p.sort_unstable();
+        p.dedup();
+        p.retain(|&a| a != 0);
+        p
+    }
+}
+
+/// Errors after which the chip's firmware answers nothing more until the chip is reset.
+fn stuck(e: &str) -> bool {
+    e.contains("WMI credits") || e.contains("no WMI event")
+}
+
+static RESTARTING: AtomicBool = AtomicBool::new(false);
+
+/// Reset the chip and load its firmware anew, as after switching the computer on.
+fn restart_chip() -> Result<(), String> {
+    if RESTARTING.swap(true, Relaxed) {
+        return Err(String::from("the Wi-Fi chip is restarting"));
+    }
+    let old = WIFI.lock().take();
+    crate::inet::down(crate::inet::Iface::Wifi);
+    step("Restarting the Wi-Fi chip...");
+    let r = bring_up(old);
+    match &r {
+        Ok(()) => note(String::from("the chip was restarted")),
+        Err(e) => {
+            note(format!("the chip couldn't be restarted: {e}"));
+            STARTED.store(false, Relaxed); // the switch in the Wi-Fi window tries again
+        }
+    }
+    RESTARTING.store(false, Relaxed);
+    r
+}
+
+/// Do `f` with the chip. If its firmware has stopped answering, restart it and do `f` once more.
+fn with_chip<T>(mut f: impl FnMut(&mut Wifi) -> Result<T, String>) -> Option<Result<T, String>> {
+    let first = WIFI.lock().as_mut().map(&mut f);
+    match first {
+        Some(Err(e)) if stuck(&e) => {
+            note(format!("the chip stopped answering ({e}), restarting it"));
+            Some(restart_chip().and_then(|()| WIFI.lock().as_mut().map_or_else(|| Err(String::from("the Wi-Fi chip is off")), &mut f)))
+        }
+        r => r,
+    }
+}
+
+/// Start the chip. `old`: it ran before, and this is what it used.
+fn bring_up(old: Option<Wifi>) -> Result<(), String> {
     let dev = pci::scan()
         .into_iter()
         .find(|d| d.vendor == 0x168c && d.device == 0x003e)
@@ -2976,6 +3068,14 @@ fn bring_up() -> Result<(), String> {
     let before = w.soc_r(SOC_CHIP_ID);
     let t0 = time::uptime_ms();
     w.chip_reset()?;
+    if let Some(old) = old {
+        // (Only now: until the reset the chip could still write to them.)
+        let pages = old.pages();
+        let mut f = frames::FRAMES.lock();
+        for p in pages {
+            f.free(p);
+        }
+    }
     w.chip_id = w.soc_r(SOC_CHIP_ID);
     let rev = (w.chip_id >> 8) & 0xf;
     let name = match rev {
@@ -3034,7 +3134,7 @@ pub fn scan_command() {
     }
     println!("Scanning (about 5 seconds)...");
     sched::spawn(|| {
-        let result = WIFI.lock().as_mut().map(|w| w.scan());
+        let result = with_chip(|w| w.scan());
         match result {
             Some(Ok(list)) => {
                 println!("wifi: {} networks", list.len());
@@ -3077,7 +3177,7 @@ pub fn command() {
         sched::spawn(|| {
             let mut ok = false;
             crate::drivers::run_here(crate::drivers::WIFI, || {
-                let r = bring_up();
+                let r = bring_up(None);
                 ok = r.is_ok();
                 r.map(|_| String::from("the chip is on"))
             });
@@ -3410,7 +3510,7 @@ fn disconnect() {
 
 fn scan_now() {
     sched::spawn(|| {
-        if let Some(Ok(list)) = WIFI.lock().as_mut().map(|w| w.scan()) {
+        if let Some(Ok(list)) = with_chip(|w| w.scan()) {
             *NETWORKS.lock() = list;
             SCAN_AT.store(time::uptime_ms(), Relaxed);
         }

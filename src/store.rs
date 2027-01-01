@@ -188,6 +188,14 @@ pub fn reserve() -> Option<Key> {
     KEYS.map(|k| k.0)
 }
 
+/// For what else the everyday key signs, the protection lists (listsync.rs): the reserve key,
+/// the everyday key as it is now, and where their list is (beside zStore's).
+pub fn signers() -> Option<(Key, Trust, String)> {
+    let (reserve, ..) = setup().keys?;
+    let url = format!("{}lists.txt", setup().url.strip_suffix("list.txt")?);
+    Some((reserve, with(|s| s.trust).ok()?, url))
+}
+
 /// Is `host` one of GitHub's, where the list and the files are?
 pub fn github(host: &str) -> bool {
     HOSTS.iter().any(|h| h.eq_ignore_ascii_case(host))

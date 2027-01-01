@@ -272,10 +272,11 @@ pub fn request_lists_update() -> Result<(), String> {
     if LISTS_STATUS.lock().0 {
         return Ok(()); // already going
     }
+    // (Where this is made, the PC may be connected and has them too. Everybody else gets them
+    // over the internet.)
     if STATE.lock().is_none() || tftp_server().is_none() {
-        let e = String::from(NO_PC);
-        set_lists_status(false, &e, true);
-        return Err(e);
+        crate::listsync::begin();
+        return Ok(());
     }
     set_lists_status(true, "Asking the PC for the newest lists...", false);
     LISTS.store(true, core::sync::atomic::Ordering::Relaxed);
@@ -287,15 +288,13 @@ pub fn lists_status() -> (bool, String, bool) {
     LISTS_STATUS.lock().clone()
 }
 
-fn set_lists_status(going: bool, text: &str, failed: bool) {
+pub fn set_lists_status(going: bool, text: &str, failed: bool) {
     if !going {
         crate::avscan::note_update(!failed, text);
     }
     *LISTS_STATUS.lock() = (going, String::from(text), failed);
     crate::firewall::GENERATION.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
 }
-
-const NO_PC: &str = "Zarus OS can't download the lists itself yet (they come over HTTPS), so the PC fetches them. Connect the Surface's USB hub to the PC with the Ethernet cable, start `python tools/zarus.py serve --direct` there, then tap Update Now.";
 
 /// The threat lists "Update Now" brings, by their names in \ZARUS\.
 const LIST_FILES: [usize; 4] = [crate::sysfiles::THREATIP, crate::sysfiles::THREATDN, crate::sysfiles::MALHASH, crate::sysfiles::RULES];
@@ -313,18 +312,35 @@ fn idle_for(ms: u64) {
     }
 }
 
+/// Use the lists that changed (sysfiles.rs numbers) from now on.
+pub fn lists_in_use(changed: &[usize]) {
+    if changed.iter().any(|k| matches!(*k, crate::sysfiles::THREATIP | crate::sysfiles::THREATDN)) {
+        crate::firewall::reload_lists();
+    }
+    if changed.iter().any(|k| matches!(*k, crate::sysfiles::MALHASH | crate::sysfiles::RULES)) {
+        crate::malscan::lists_changed();
+    }
+}
+
 /// Ask the PC's `zarus.py serve` to download the threat lists and the malware
 /// fingerprints and rules (it runs `feeds` and `rules`), wait for it, then copy the ones
 /// that changed into \ZARUS\ and use them at once (no restart).
 fn do_lists_update() {
     const TAG: &str = "[lists] ";
-    let Some(server) = tftp_server() else { return set_lists_status(false, NO_PC, true) };
+    let Some(server) = tftp_server() else {
+        crate::listsync::begin();
+        return;
+    };
     match tftp_get_as(server, "LZFEEDS/START", TAG) {
         Ok(_) => {}
         Err(e) if e.contains("not found") => {
             return set_lists_status(false, "The PC's Zarus OS window is an older version that can't fetch lists. Close the `serve` window on the PC and start `python tools/zarus.py serve --direct` again, then tap Update Now.", true);
         }
-        Err(e) => return set_lists_status(false, &format!("Couldn't reach the PC: {e}. {NO_PC}"), true),
+        Err(e) => {
+            tagged!(crate::framebuffer::colors::WARN, TAG, "couldn't reach the PC ({e}): they come over the internet");
+            crate::listsync::begin();
+            return;
+        }
     }
     tagged!(crate::framebuffer::colors::OK, TAG, "the PC is downloading the threat lists");
     // The PC answers "running" / "done" / "failed", then what it is doing.
@@ -403,12 +419,7 @@ fn do_lists_update() {
         crate::sysfiles::replace(k, data);
         changed.push(k);
     }
-    if changed.iter().any(|k| matches!(*k, crate::sysfiles::THREATIP | crate::sysfiles::THREATDN)) {
-        crate::firewall::reload_lists();
-    }
-    if changed.iter().any(|k| matches!(*k, crate::sysfiles::MALHASH | crate::sysfiles::RULES)) {
-        crate::malscan::lists_changed();
-    }
+    lists_in_use(&changed);
     // What the PC couldn't get (e.g. MalwareBazaar without a key) still matters.
     let mut notes: Vec<&str> = Vec::new();
     for l in &report {

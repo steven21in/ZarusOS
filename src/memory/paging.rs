@@ -1130,6 +1130,21 @@ static PINS: spin::Mutex<alloc::collections::BTreeMap<u64, (u32, bool)>> = spin:
 /// How many frames are in PINS (so the free paths skip the lock when none are).
 static PINNED: AtomicU64 = AtomicU64::new(0);
 
+/// Give app page `virt` of `pml4` the entry `new` if it still has `old` (swap.rs). False:
+/// the program changed it meanwhile.
+pub fn exchange(pml4: u64, virt: u64, old: u64, new: u64) -> bool {
+    x86_64::instructions::interrupts::without_interrupts(|| {
+        let _g = TABLES.lock();
+        let Some(e) = leaf(pml4, virt) else { return false };
+        // SAFETY: a leaf entry of this address space's own tables.
+        let same = unsafe { e.read_volatile() } == old;
+        if same {
+            unsafe { e.write_volatile(new) };
+        }
+        same
+    })
+}
+
 /// Pin app page `virt` of `pml4` (brought in first if it was never touched or is in the
 /// swap file) and return its frame. Only the program's own writable memory: not shared
 /// sections or DLL pages (their owner frees them, and doesn't know about pins).

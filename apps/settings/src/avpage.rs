@@ -6,8 +6,8 @@
 //! The scanning is avscan.rs; the checks malscan.rs, ransom.rs and, in a program of its own, apps/scanner.
 
 use super::*;
-use crate::{avscan, malscan, ransom};
-use crate::codes::avpage::{QUICK, FULL, STOP, UPDATE, CLEAR, SW_CHECK, SW_RANSOM, SW_NOTIFY, SHOW_HISTORY, DELETE, PRIVACY, FOLDER};
+use crate::{avscan, listsync, malscan, ransom};
+use crate::codes::avpage::{QUICK, FULL, STOP, UPDATE, CLEAR, SW_CHECK, SW_RANSOM, SW_NOTIFY, SW_DAILY, SHOW_HISTORY, DELETE, PRIVACY, FOLDER};
 
 const FOLDERS_MAX: usize = 30;
 
@@ -154,7 +154,7 @@ fn short_date(t: &str) -> String {
 
 fn list_lines(f: &crate::firewall::Feed, what: &str) -> Vec<It> {
     if !f.ok {
-        return vec![kvc(f.name, "not on the disk yet", ORANGE)];
+        return vec![kvc(f.name, "not here yet", ORANGE)];
     }
     vec![kv(f.name, format!("{} {what}", n(f.entries as u64))), note(&format!("{}, {}", f.source, short_date(&f.updated)))]
 }
@@ -191,7 +191,7 @@ pub(super) fn describe() -> Pg {
     let rows = lines.iter().enumerate().map(|(k, l)| Row { pic: match l.pic { Pic::Symbol(s, c) => Pic::Symbol(s, c), Pic::Person(p) => Pic::Person(p) }, name: l.name.clone(), sub: l.sub.clone(), right: l.right.clone(), color: l.color, on: t == T_HISTORY && k == sel, tap: Some(Target::Set(PICK + k.min(199) as u16)) }).collect();
 
     let (going, update_text, failed) = crate::net::lists_status();
-    let update_note = if update_text.is_empty() { String::from("Needs your PC, with its serve window open.") } else { update_text };
+    let update_note = if update_text.is_empty() { String::from("They come over the internet, signed.") } else { update_text };
     let blocked = malscan::history().iter().filter(|b| b.threat.sha256 != [0; 32]).count();
     let stopped = ransom::STOPPED.load(Ordering::Relaxed) as usize;
 
@@ -238,7 +238,7 @@ pub(super) fn describe() -> Pg {
             let count = |m: u8| allowed.iter().filter(|a| a.mode == m).count();
             let roots = match malscan::root_count() {
                 Some(r) => vec![kv("Trusted roots from your PC", n(r as u64)), note("Installers signed by a publisher these roots vouch for show \"Verified publisher\". Copied from your Windows PC with every update (`python tools/zarus.py roots` does it by hand).")],
-                None => vec![kvc("Trusted roots", "not copied yet", ORANGE), note("Run `python tools/zarus.py roots` on your Windows PC, then an update; until then every signature shows as not trusted.")],
+                None => vec![kvc("Trusted roots", "none", colors::DIM), note("Without them, every installer's publisher shows as not verified. Its contents are checked all the same.")],
             };
             vec![
                 card(
@@ -292,6 +292,7 @@ pub(super) fn describe() -> Pg {
             let mut lists = list_lines(&files, "malware files");
             lists.extend(list_lines(&rules, "rules"));
             lists.push(if failed { It::Note(format!("Last try: {update_note}")) } else { note(&update_note) });
+            lists.push(switch("Update once a day", listsync::DAILY.load(Ordering::Relaxed) != 0, Target::Set(SW_DAILY)));
             lists.push(It::Buttons(vec![button(if going { "Updating..." } else { "Update Now" }, Look::Plain, UPDATE)]));
             v.push(card("MALWARE LISTS", TEAL, lists));
             v.push(card(

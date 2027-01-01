@@ -129,7 +129,7 @@ src/musicapp.rs       the Music app: PLAYER.EXE's keys, menu commands, songs and
 src/user/applink.rs   events and pictures between the desktop and those programs (every finger point, fast part updates)
 src/user/draw.rs      system calls for DRAW.EXE (files, clipboard); src/user/edit.rs the same for EDITOR.EXE
 src/growstick.rs      a stick made from the .iso grows to its full size at the first start
-src/ssdinstall.rs     the Install button: where on the SSD it can go, the copy, the check that nothing else changed
+src/ssdinstall.rs     the Install and Remove buttons: where on the SSD it can go, the copy, the check that nothing else changed
 src/nvme/newpart.rs   a partition of our own in space no other one uses
 src/sysupdate.rs      new versions over the internet: the signed list, every file checked, put in place at the restart; `update wifi`
 src/user/getprog.rs   what UPDATER.EXE may do: fetch from where updates come from, nothing else
@@ -152,6 +152,7 @@ src/user/play.rs      system calls for PLAYER.EXE: its songs and films, their so
 src/user/playnet.rs   its connections to internet radio stations, and zStore's to GitHub, asked of the firewall like a browser's
 src/swap.rs           swap on the USB stick: idle programs' pages move to SWAP.BIN (encrypted), back on touch
 src/firewall.rs       firewall: inbound refused + logged, per-program outbound rules, tracker blocking in DNS (FIREWALL.BIN, \ZARUS\TRACKERS.TXT)
+src/listsync.rs       the protection lists (malware, its servers and sites) over the internet, signed (tools/zstore.py lists), once a day
 src/inet.rs           IPv4 routing, ARP, TCP, UDP and a DNS resolver for apps, over USB Ethernet and Wi-Fi
 apps/starter/         STARTER.EFI, what the firmware starts: picks one of the two kernels, back to the old one after two failed starts
 apps/msvcrt/          our own msvcrt.dll (C runtime) in Rust: printf engine, stdio, malloc, strings, qsort
@@ -204,7 +205,7 @@ scripts/              run in QEMU, take screenshots
 tools/updatetest.py   good, broken and cut-off updates in QEMU, on a USB stick and on an internal drive beside Windows; the swap file
 tools/mkimage.py      makes the .iso people write to a USB stick, to try the system and install it (INSTALL.md)
 tools/imagetest.py    that file in QEMU: its first start, growing to the stick's size, installing next to Windows; what must be refused
-tools/zstore.py       puts a version of an app into zStore: its keys, the release, the signed list (tools/zstore/APP.txt)
+tools/zstore.py       puts a version of an app into zStore: its keys, the release, the signed list (tools/zstore/APP.txt); and the signed protection lists
 tools/sysrelease.py   a new version for everybody: its .iso and update file on GitHub, and the signed list systems look at
 tools/sysupdatetest.py that update in QEMU: its page, what must be refused, broken connections, power cuts, going back, at night
 tools/storetest.py    zStore in QEMU: what must be refused, updates and back, power cuts, its window, programs that attack its files
@@ -254,6 +255,14 @@ know about: it is reported as KNOWN and doesn't fail the run.
 `zarus.py cycle` runs the tests before it installs a build when QEMU is installed on the PC,
 and stops if any fails (`--skip-uitest` installs anyway). With `--jobs 16` (Linux only) they run in
 16 parts at the same time; no scenario may count on another.
+
+### Bluetooth test
+
+`python3 tools/bttest.py` boots with a pretend Bluetooth chip (`tools/btsim.py`, which QEMU sees as a USB
+device), pairs its keyboard and its speaker, plays tones there, reads what arrives (`tools/sbcread.py`), and
+checks that the sound is right, its volume and buttons work, it reconnects, and the keyboard never drops. It isn't part of the pull requests' checks; run it
+after a change to `src/bluetooth.rs`, `src/bluetooth/` or `src/sound.rs`, also with `--shared`. The encoder has
+tests of its own: `rustc --edition 2024 --test src/bluetooth/sbc.rs -o /tmp/sbc && /tmp/sbc`.
 
 ### Sound test
 

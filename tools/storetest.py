@@ -5,6 +5,7 @@ its files. With keys made for this run only, which the emulator hands to the sys
 
     python3 tools/storetest.py [--no-build] [CASE...]     (Linux only)
 
+The case `github` runs only when it is named: it installs from the public list, over the internet.
 Needs what tools/updatetest.py needs. Logs: target/storetest/CASE/.
 """
 
@@ -131,7 +132,9 @@ class Machine(updatetest.Machine):
         assert not any(w in r for w in ("cross", "shared", "size is", "loop")), r
 
     def on(self):
-        value = f"{self.keys.public['reserve']} {self.keys.public['everyday']} http://10.0.2.2:{WEB}/list.txt"
+        self.start(f"{self.keys.public['reserve']} {self.keys.public['everyday']} http://10.0.2.2:{WEB}/list.txt")
+
+    def start(self, value):
         os.environ["QEMU_EXTRA"] = f"-fw_cfg 'name=opt/zarus/store,string={value}'" + self.more
         super().on()
         self.wait(updatetest.UP)
@@ -830,7 +833,149 @@ def engine(m):
     assert m.tree() == {}, m.tree()
 
 
-CASES = {"addon": addon, "engine": engine, "media": media, "fuller": fuller, "large": large, "moved": moved, "editor": editor, "checks": checks, "cut": cut, "window": window, "programs": programs}
+def github(m):
+    """The real thing, only when it is named: the public list, with the keys that are built in,
+    and the downloads from GitHub, over HTTPS. Needs the internet."""
+    m.without("BROWSER.EXE", "PLAYER.EXE")
+    for f in ("WINE", "GPU", "ENGINE"):
+        subprocess.run(["mdeltree", "-i", m.image, f"::/ZARUS/{f}"], capture_output=True)
+    m.start("real")  # (not a test's keys and address, so the built-in ones count)
+    assert "keys and address of this emulator" not in m.serial()
+
+    def shot(name):
+        time.sleep(1)
+        m.qemu.screenshot(os.path.join(m.out, "tmp.ppm")).save_png(os.path.join(m.out, name + ".png"))
+
+    def button():
+        """What a tap on Install (Update, Open) is called: it has the app's place in the list."""
+        return next((t["label"] for t in m.link.state()["targets"] if t["name"].split("(")[0] == "Store" and t.get("label", "").startswith("Main(")), None)
+
+    def page(name, limit=90):
+        m.link.run("uitest reset")
+        m.link.run(f"store page {name}")
+        end = time.time() + limit
+        while (st := m.link.state().get("store", {})).get("page") != name or st.get("checking") != "0" or not button():
+            if time.time() > end:
+                shot("no-" + name)
+                raise AssertionError(f"{name}'s page doesn't open, or has no button: {st}")
+            time.sleep(0.5)
+
+    def get(name, *said):
+        page(name)
+        shot(name)
+        since = time.time()
+        x, y = uitest.find_target(m.link.state(), "@Store:" + button())
+        m.link.run(f"tap {x} {y}")
+        for text in said:
+            m.wait(text, 900)
+        print(f"{name} installed in {time.time() - since:.0f} s")
+        time.sleep(2)
+        shot(name + "-installed")
+
+    try:
+        get("media", "Music and Video 1.0.0 installed")
+        get("daybreak", "Windows programs 9.0 installed", "Daybreak 1.0.0 installed")
+        m.link.run("uitest reset")
+        m.link.run("privacy set browser.exe internet always")
+        m.says("open 13", "1.0.0 is started from")
+        end = time.time() + 120
+        while m.link.state()["view"] != "Win":
+            assert time.time() < end, "Daybreak's window doesn't come"
+            time.sleep(1)
+        time.sleep(15)
+        assert "engine ended" not in m.serial(), "the engine ended"
+    finally:
+        shot("last")
+    m.link.run("uitest reset")
+    time.sleep(8)
+    m.off()
+    m.sound()
+    names = {n.split("/")[0] for n in m.tree()}
+    assert any(n.startswith("daybreak-") for n in names) and any(n.startswith("wine-") for n in names), names
+
+
+def lists(m):
+    """The protection lists over the internet (src/listsync.rs): signed ones are fetched and used
+    at once, a second time nothing, and bad or older ones not at all."""
+    k = m.keys
+    at = f"http://10.0.2.2:{WEB}"
+    evil = b"a program nobody knew was bad"
+
+    def made(number, files, by="everyday", key=None, wrong=()):
+        body = f"number {number}\ndate 2027-01-{number:02}\n"
+        for name, d in files.items():
+            body += f"file {name} {len(d)} {hashlib.sha256(d).hexdigest()} {at}/{number}/{name}\n"
+            Web.files[f"/{number}/{name}"] = d[:-1] + b"?" if name in wrong else d
+        path = k.file("body")
+        with open(path, "w", newline="\n") as f:
+            f.write(body)
+        head = "zarus-lists 1\n" + (f"key {key[0]} {k.public[key[1]]} {zsign('name', k.file('reserve'), key[0], k.public[key[1]])}\n" if key else "")
+        Web.files["/lists.txt"] = (head + f"sig {zsign('lists', k.file(by), path)}\n--\n{body}").encode()
+
+    def four(number, bad):
+        f = {n: os.path.join(k.dir, n) for n in ("dn", "mal")}
+        zarus.write_name_hashes(f["dn"], ["# source: test", "# updated: 2027-01-01 00:00"], [f"bad{number}.example", *(f"n{i}.example" for i in range(300_000))])
+        zarus.write_malhash(f["mal"], ["# source: test", "# updated: 2027-01-01 00:00"], [hashlib.sha256(bad).digest()])
+        return {"THREATIP.TXT": f"# source: test\n# updated: 2027-01-01 00:00\n\n203.0.113.{number}\n".encode(), "THREATDN.TXT": updatetest.read(f["dn"]),
+                "MALHASH.BIN": updatetest.read(f["mal"]), "LISTS/LICENSES.TXT": b"Thanks"}
+
+    Web.files = {}
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", WEB), Web)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    first, second = four(3, evil), four(5, b"something else")
+    # An image made without lists.
+    for n in first:
+        if "/" not in n and m.get(f"ZARUS/{n}") is not None:
+            m.without(n)
+    m.put("EVIL.EXE", evil)
+    m.on()
+
+    def look(text):
+        seen = len(m.serial())
+        m.link.run("firewall feeds")
+        end = time.time() + 90
+        while f"[lists] {text}" not in m.serial()[seen:]:
+            assert time.time() < end, f"not '{text}' but:\n{m.serial()[seen:]}"
+            time.sleep(0.3)
+        time.sleep(1)
+
+    look("There are no lists to fetch yet")
+    made(3, first, by="stranger")
+    look("What came isn't signed")
+    made(3, first, by="reserve")
+    look("What came isn't signed")
+    made(3, first, wrong=("MALHASH.BIN",))
+    look("What came is not what was signed")
+    m.says("scan", "fingerprints: none yet")
+    made(3, first)
+    Web.sent = 0
+    look("Updated to the lists of 2027-01-03")
+    assert Web.sent < 1_000_000, f"what was there already came again: {Web.sent} bytes"
+    m.says("scan", "fingerprints: 1 known")
+    m.says("scan EVIL.EXE", "FOUND: Known malware")
+    Web.sent = 0
+    look("Up to date: the lists of 2027-01-03")
+    assert Web.sent < 5_000, Web.sent
+    made(2, second)
+    look("What came is older")
+    made(5, second)
+    look("Updated to the lists of 2027-01-05")
+    m.says("scan EVIL.EXE", "nothing known found")
+    made(1, first, by="second", key=(2, "second"))
+    look("Updated to the lists of 2027-01-01")
+    made(9, first)
+    look("What came isn't signed")
+    m.off()
+    m.sound()
+    for n, d in first.items():
+        assert m.get(f"ZARUS/{n}") == d, n
+    # The same after a start, and the day's look isn't made twice.
+    m.on()
+    m.says("scan", "fingerprints: 1 known")
+    look("What came isn't signed")
+
+
+CASES = {"addon": addon, "engine": engine, "lists": lists, "media": media, "fuller": fuller, "large": large, "moved": moved, "editor": editor, "checks": checks, "cut": cut, "window": window, "programs": programs}
 
 
 if not BROWSER:
@@ -839,12 +984,14 @@ if not there("player-store.exe"):
     del CASES["media"]
 if not there("player.exe"):
     del CASES["fuller"]
+ALL = list(CASES)
+CASES["github"] = github
 
 
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--one"]:
-        if args[1] == "engine" and os.path.exists(os.path.join(zarus.ENGINE_DIR, "libcef.dll")):
+        if args[1] == "github" or args[1] == "engine" and os.path.exists(os.path.join(zarus.ENGINE_DIR, "libcef.dll")):
             Machine.STICK, Machine.more = (2400,), " -m 4G"
         m = Machine(args[1])
         m.keys = Keys()
@@ -868,9 +1015,9 @@ def main():
     alone = ["unshare", "-rn", "sh", "-c", 'ip link set lo up && exec "$@"', "sh"]
     bad = 0
     running = []
-    for n in [a for a in args if not a.startswith("--")] or list(CASES):
+    for n in [a for a in args if not a.startswith("--")] or ALL:
         log = open(os.path.join(OUT, n + ".log"), "w+", encoding="utf-8")
-        running.append((n, log, time.time(), subprocess.Popen(alone + [sys.executable, os.path.abspath(__file__), "--one", n], stdout=log, stderr=subprocess.STDOUT)))
+        running.append((n, log, time.time(), subprocess.Popen((alone if n != "github" else []) + [sys.executable, os.path.abspath(__file__), "--one", n], stdout=log, stderr=subprocess.STDOUT)))
     for n, log, since, p in running:
         p.wait()
         log.seek(0)

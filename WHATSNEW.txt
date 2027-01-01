@@ -10,6 +10,12 @@
 0.7  2026-12-30
 new     One file for a USB stick to try it: write it, start from it
 new     Settings > Storage: install on the SSD, next to Windows
+new     Settings > Storage: remove it from the SSD again
+new     Malware lists update by themselves, over Wi-Fi
+fixed   Activity Monitor: no more CPU figures over 100%
+fixed   Wi-Fi: a wrong password is named and never saved
+fixed   Wi-Fi: a stuck chip restarts by itself
+better  Wi-Fi page: a gap between the switch and the button
 better  Smaller download: Windows programs are a zStore add-on
 new     Settings > About > Update: new versions over Wi-Fi, signed
 new     Updates can install by themselves at night (off at first)

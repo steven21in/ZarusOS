@@ -35,6 +35,7 @@
 #![cfg_attr(not(any(test, feature = "sign")), no_std)]
 extern crate alloc;
 
+pub mod lists;
 pub mod system;
 
 use alloc::string::String;
@@ -156,6 +157,18 @@ fn signed(key: &Key, message: &[u8], sig: &[u8; 64]) -> bool {
 
 /// Check the list in `data` and read it: also what is trusted from now on.
 pub fn open(data: &[u8], reserve: &Key, trust: &Trust) -> Result<(List, Trust), Refused> {
+    let (body, mut now) = proven(data, FIRST_LINE, list_message, reserve, trust)?;
+    let list = read(body).ok_or(Refused::Form)?;
+    if list.number < now.list {
+        return Err(Refused::Old);
+    }
+    now.list = list.number;
+    Ok((list, now))
+}
+
+/// What is after the line "--" in a list that the everyday key signed, and the key that counts
+/// now. (Not yet whether the list is newer than the last one.)
+fn proven<'a>(data: &'a [u8], first: &str, message: fn(&[u8]) -> Vec<u8>, reserve: &Key, trust: &Trust) -> Result<(&'a str, Trust), Refused> {
     let form = Refused::Form;
     if data.len() > LIST_MAX {
         return Err(form);
@@ -163,7 +176,7 @@ pub fn open(data: &[u8], reserve: &Key, trust: &Trust) -> Result<(List, Trust), 
     let cut = data.windows(4).position(|w| w == b"\n--\n").ok_or(form)?;
     let (head, body) = (core::str::from_utf8(&data[..cut]).map_err(|_| form)?, &data[cut + 4..]);
     let mut lines = head.lines();
-    if lines.next() != Some(FIRST_LINE) {
+    if lines.next() != Some(first) {
         return Err(form);
     }
     let (mut now, mut sig) = (*trust, None);
@@ -188,15 +201,10 @@ pub fn open(data: &[u8], reserve: &Key, trust: &Trust) -> Result<(List, Trust), 
             _ => return Err(form),
         }
     }
-    if !signed(&now.key, &list_message(body), &sig.ok_or(form)?) {
+    if !signed(&now.key, &message(body), &sig.ok_or(form)?) {
         return Err(Refused::Signature);
     }
-    let list = read(core::str::from_utf8(body).map_err(|_| form)?).ok_or(form)?;
-    if list.number < now.list {
-        return Err(Refused::Old);
-    }
-    now.list = list.number;
-    Ok((list, now))
+    Ok((core::str::from_utf8(body).map_err(|_| form)?, now))
 }
 
 impl App {

@@ -424,7 +424,7 @@ pub fn command(rest: &str) {
             if f.ok {
                 crate::println!("  fingerprints: {} known malware files ({}, {} UTC)", f.entries, f.source, f.updated);
             } else {
-                crate::println!("  fingerprints: none yet (run `python tools/zarus.py feeds` on the PC, then an update); EICAR test still caught");
+                crate::println!("  fingerprints: none yet (Settings > Antivirus > Update Now); EICAR test still caught");
             }
             let r = rules_feed();
             if r.ok {
@@ -432,7 +432,7 @@ pub fn command(rest: &str) {
             } else if !scanner::there() {
                 crate::println!("  pattern rules: off, because \\ZARUS\\SCANNER.EXE is missing or doesn't start (update Zarus OS)");
             } else {
-                crate::println!("  pattern rules: none yet (run `python tools/zarus.py rules` on the PC, then an update)");
+                crate::println!("  pattern rules: none yet (Settings > Antivirus > Update Now)");
             }
             crate::println!("  checked {} files since start-up, blocked {}", CHECKED.load(Ordering::Relaxed), LOG.lock().len());
         }

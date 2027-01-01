@@ -6,6 +6,8 @@
 //!     zsign name FILE N PUBLIC  with the reserve key: everyday key number N is PUBLIC
 //!     zsign system FILE BODY    with the reserve key: the signature of a Zarus OS version's list
 //!     zsign checksystem LIST RESERVE   would a system with this key take it?
+//!     zsign lists FILE BODY     the signature of the newest protection lists
+//!     zsign checklists LIST RESERVE N PUBLIC   would a system with these keys take them?
 //!     zsign check LIST RESERVE N PUBLIC   would a system with these keys take the whole list?
 //!
 //! A password is asked for on the screen; it is never an argument, and keys are never shown.
@@ -15,7 +17,7 @@ use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_compact::{KeyPair, Seed};
 use std::io::Write;
-use zlist::{hex, key_message, list_message, system, unhex};
+use zlist::{hex, key_message, list_message, lists, system, unhex};
 
 type Res<T> = Result<T, String>;
 const FIRST: &str = "zstore-key 1";
@@ -104,6 +106,18 @@ fn run(a: &[&str]) -> Res<String> {
             let r = system::open(&d, &unhex(reserve).ok_or("RESERVE is 64 letters and digits.")?, 0).map_err(|e| format!("Not good: {e:?}"))?;
             Ok(format!("list {} of {}: version {}, {} files", r.number, r.date, r.version, r.files.len()))
         }
+        ["lists", file, body] => {
+            let body = std::fs::read(body).map_err(|e| format!("{body}: {e}"))?;
+            let text = std::str::from_utf8(&body).map_err(|e| e.to_string())?;
+            lists::read(text).ok_or("This doesn't name protection lists.")?;
+            Ok(hex(&*key(file)?.sk.sign(lists::message(&body), None)))
+        }
+        ["checklists", list, reserve, n, public] => {
+            let d = std::fs::read(list).map_err(|e| format!("{list}: {e}"))?;
+            let trust = zlist::Trust { key_number: n.parse().map_err(|_| "N is a number.")?, key: unhex(public).ok_or("PUBLIC is 64 letters and digits.")?, list: 0 };
+            let (l, _) = lists::open(&d, &unhex(reserve).ok_or("RESERVE is 64 letters and digits.")?, &trust).map_err(|e| format!("Not good: {e:?}"))?;
+            Ok(format!("lists {} of {}: {}", l.number, l.date, l.files.iter().map(|f| f.name).collect::<Vec<_>>().join(", ")))
+        }
         ["name", file, n, public] => {
             let (n, public) = (n.parse().map_err(|_| "N is a number.")?, unhex(public).ok_or("PUBLIC is 64 letters and digits.")?);
             Ok(hex(&*key(file)?.sk.sign(key_message(n, &public), None)))
@@ -119,7 +133,7 @@ fn run(a: &[&str]) -> Res<String> {
             }
             Ok(format!("list {} of {}: {}", l.number, l.date, l.apps.iter().map(|a| format!("{} {}", a.name, a.version)).collect::<Vec<_>>().join(", ")))
         }
-        _ => Err("zsign new FILE | public FILE | sign FILE BODY | system FILE BODY | checksystem LIST RESERVE | name FILE N PUBLIC | check LIST RESERVE N PUBLIC".into()),
+        _ => Err("zsign new FILE | public FILE | sign FILE BODY | system FILE BODY | checksystem LIST RESERVE | lists FILE BODY | checklists LIST RESERVE N PUBLIC | name FILE N PUBLIC | check LIST RESERVE N PUBLIC".into()),
     }
 }
 

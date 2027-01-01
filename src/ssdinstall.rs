@@ -4,7 +4,8 @@
 //!
 //! `find` says where it can go: a partition of ours (nvme::fence), or else the largest space
 //! no partition uses, where nvme::newpart makes one. Windows has to give up that space first,
-//! with its own Disk Management: we never shrink, move or delete a partition.
+//! with its own Disk Management: we never shrink or move a partition, and delete none but ours
+//! (`remove`, started from the stick).
 //!
 //! Before and after, the first and last MiB of every other partition (and, while copying,
 //! both partition tables) are checksummed; the install reports whether they are unchanged.
@@ -43,6 +44,7 @@ pub enum Stage {
     Working(&'static str, u32),
     Done,
     Failed(String),
+    Removed,
 }
 
 pub static STAGE: Mutex<Stage> = Mutex::new(Stage::Idle);
@@ -92,6 +94,49 @@ pub fn run(place: Place) {
         *s = Stage::Working("Getting the SSD ready", 0);
     }
     finish(to(place));
+}
+
+/// Delete our partition and its start entry, started from the stick. Windows' partitions stay,
+/// and so does the space: Windows takes it back with its own Disk Management.
+pub fn remove() {
+    {
+        let mut s = STAGE.lock();
+        if matches!(*s, Stage::Working(..)) {
+            return;
+        }
+        *s = Stage::Working("Removing it from the SSD", 0);
+    }
+    let r = take_away();
+    match &r {
+        Ok(()) => println!("ssd remove: done, all other partitions unchanged"),
+        Err(e) => println!("ssd remove: {e}"),
+    }
+    *STAGE.lock() = match r {
+        Ok(()) => Stage::Removed,
+        Err(e) => Stage::Failed(e),
+    };
+}
+
+fn take_away() -> Result<(), String> {
+    if disks::booted_from_ssd() {
+        return Err(String::from("running from the SSD: start from the USB stick to remove it"));
+    }
+    if let Some(b) = crate::battery::state().filter(|b| !b.ac && b.percent < 10) {
+        return Err(format!("The battery is at {}%. Plug in the charger first.", b.percent));
+    }
+    let f = crate::nvme::fence_again()?;
+    let before = edges(Some(f.first))?;
+    newpart::remove(f)?;
+    if edges(None)? != before {
+        return Err(String::from("another partition changed: please report this"));
+    }
+    crate::bootdev::forget(&f);
+    // (An install that left its entry to the stick's next start: there is nothing to start now.)
+    let _ = crate::fat::stick_volume().and_then(|v| match v.lookup(&format!("{}\\{}", crate::sysfiles::DIR, crate::bootdev::SSDINST))? {
+        (_, Some(e)) => v.delete_entry(&e),
+        _ => Ok(()),
+    });
+    Ok(())
 }
 
 fn finish(r: Result<String, String>) {
