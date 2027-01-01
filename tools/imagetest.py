@@ -13,6 +13,7 @@ the development console (the tests talk to it); `real` starts the one people get
 """
 
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -150,7 +151,7 @@ class Machine:
         uitest.find_ovmf = lambda: (self.code, self.vars)
 
     def on(self, stick=True, wait=True):
-        # The stick comes first unless the firmware was told otherwise (BootNext).
+        # The stick comes first unless the firmware was told otherwise (BootNext, or our entry).
         args = []
         if stick:
             args += ["-drive", f"if=none,id=stick,format=raw,file={self.stick}", "-device", "usb-storage,bus=xhci.0,drive=stick"]
@@ -178,9 +179,32 @@ class Machine:
             shutil.copy(os.path.join(self.out, "ovmf_vars.fd"), self.vars)
             self.qemu = None
 
+    def rest(self, quiet=3, limit=60):
+        """Until nothing has been written to the stick for `quiet` seconds."""
+        end = time.time() + limit
+        while time.time() - os.stat(self.stick).st_mtime < quiet:
+            assert time.time() < end, f"the stick is written to without a pause of {quiet} s"
+            time.sleep(0.2)
+
     def forget(self):
         """The firmware as new: it starts from the stick, as when somebody picks that by hand."""
         shutil.copy(self.new_vars, self.vars)
+
+    def pick_stick(self):
+        """After an install: the firmware's next start is from the stick all the same, as when
+        Volume Down is held, and keeps our entry. (BootNext gets the stick's number.)"""
+        d = bytearray(read(self.vars))
+        found = {}
+        for m in re.finditer(rb"\xAA\x55\x3F", d):  # (only those not deleted)
+            names, size = struct.unpack_from("<II", d, m.start() + 36)
+            name = d[m.start() + 60:m.start() + 60 + names].decode("utf-16-le", "replace").strip("\0")
+            found[name] = (m.start() + 60 + names, size)
+        value = lambda n: d[found[n][0]:sum(found[n])]  # noqa: E731
+        usb = next(n for n in found if re.fullmatch("Boot[0-9A-F]{4}", n) and "USB".encode("utf-16-le") in value(n))
+        assert "BootNext" in found, "the install asked for no start from the SSD"
+        struct.pack_into("<H", d, found["BootNext"][0], int(usb[4:], 16))
+        with open(self.vars, "wb") as f:
+            f.write(d)
 
     def serial(self):
         return read(os.path.join(self.out, "serial.log")).decode("utf-8", "replace")
@@ -232,12 +256,25 @@ class Machine:
                 time.sleep(1)
             self.shot("done")
 
+    def remove(self, until="ssd remove: done", every=0.1):
+        """Started from the stick: the page's Remove..., and its question."""
+        self.page()
+        self.shot("offer-remove")
+        self.tap("@Set(20722)")
+        self.shot("question")
+        self.tap("@PanelItem(1)")
+        self.wait(until, 120, every)
+        if until == "ssd remove: done":
+            time.sleep(3)
+            self.shot("removed")
+
     def from_ssd(self):
         """The stick is out: it starts from the internal drive, with the settings."""
         self.on(stick=False)
         assert "\n[stick]" not in self.serial() and self.link.state(), "not from the SSD"
         self.page()
         assert not self.offered(), "it offers to install though it runs from the SSD"
+        assert not self.there("Set(20722)"), "it offers to delete what it runs from"
         self.shot("from-ssd")
         self.wait("swap: ")  # (made once Settings runs; switched off meanwhile, its clusters belong to no file yet)
 
@@ -257,7 +294,8 @@ def grows(m):
     m.shot("show-me")
     m.link.run("wallpaper Aurora")
     time.sleep(2)
-    m.wait("swap: ")  # (a stick unplugged while that file is made has two different tables)
+    m.wait("swap: ")
+    m.rest()  # (a stick unplugged while a file is made has two different tables)
     m.off()
     start, size = struct.unpack("<II", read_at(m.stick, 454, 8))
     assert size * 512 > 7.9 * GB, f"the partition has {size} blocks"
@@ -387,6 +425,64 @@ def cut_table(m):
         m.ssd.check(cut=True)
 
 
+def removes(m):
+    """Off the SSD again with the button: Windows' partitions, and both tables, are what they
+    were before the install, and the firmware's entry is gone. Then it can be installed anew."""
+    m.on()
+    m.install()
+    m.off()
+    m.pick_stick()
+    m.on()
+    m.page()
+    m.tap("@Set(20722)")
+    m.tap("@PanelItem(0)")  # Cancel
+    time.sleep(1)
+    assert m.ssd.ours(), "deleted though the question was cancelled"
+    m.remove()
+    assert re.search(r"firmware entry Boot[0-9A-F]{4} removed", m.serial()), "the firmware's entry stays"
+    assert not m.there("Set(20722)"), "it offers to remove what is gone"
+    m.off()
+    m.ssd.check(installed=False)
+    m.on()
+    m.install()
+    m.off()
+    m.ssd.check()
+
+
+def cut_remove(m):
+    """The power goes between the pieces of the partition table while it is removed: Windows'
+    entries stay in both, and the next start goes on to a sound state."""
+    m.on()
+    m.install()
+    m.off()
+    main_first = lambda t: [t[2], t[3], t[0], t[1]]  # noqa: E731
+    old = main_first(m.ssd.tables())
+    m.forget()
+    m.on()
+    m.remove()
+    m.off()
+    m.ssd.check(installed=False)
+    new = main_first(m.ssd.tables())
+    whole = m.ssd.path + ".cut"
+    os.rename(m.ssd.path, whole)
+    for n in range(1, 4):
+        subprocess.run(["cp", "--sparse=always", whole, m.ssd.path], check=True)
+        for (at, data) in old[n:]:
+            m.ssd.put(at, data)
+        m.forget()
+        m.on()
+        m.page()
+        if m.there("Set(20722)"):
+            m.remove()
+            m.off()
+            m.ssd.check(installed=False)
+        else:
+            # (As good as gone: what is left is mended by the next install.)
+            m.install()
+            m.off()
+            m.ssd.check()
+
+
 def cut_copy(m):
     """The power goes while files are copied: installing again makes it whole."""
     m.on()
@@ -422,6 +518,8 @@ CASES = {
     "no-ssd": (no_ssd, {}),
     "damaged": (damaged, {"free": 16 * GB}),
     "cut-table": (cut_table, {"free": 16 * GB}),
+    "removes": (removes, {"free": 16 * GB}),
+    "cut-remove": (cut_remove, {"free": 16 * GB}),
     "cut-copy": (cut_copy, {"free": 16 * GB}),
     "real": (real, {"image": REAL}),
 }

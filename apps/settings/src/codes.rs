@@ -73,6 +73,8 @@ pub mod setpages {
     pub const GPU_USE: u16 = 20700; // + 2 * gpu::uses index + 1 to switch it on
     pub const INSTALL: u16 = 20720; // on the SSD, after asking
     pub const RESTART: u16 = 20721;
+    pub const REMOVE: u16 = 20722; // from the SSD, after asking
+    pub const TO_WINDOWS: u16 = 20723;
     pub const UPDATE: u16 = 20730; // + 0 look, 1 download, 2 stop, 3 restart into it, 4 all changes or the first few, 5 and 6 the switches
 }
 

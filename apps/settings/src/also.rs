@@ -313,6 +313,7 @@ pub mod ssdinstall {
         Working(&'static str, u32),
         Done,
         Failed(String),
+        Removed,
     }
 
     impl Take<'_> for Stage {
@@ -321,6 +322,7 @@ pub mod ssdinstall {
                 0 => Stage::Idle,
                 1 => Stage::Working(Take::take(from)?, Take::take(from)?),
                 2 => Stage::Done,
+                4 => Stage::Removed,
                 _ => Stage::Failed(Take::take(from)?),
             })
         }

@@ -10,6 +10,7 @@
 0.7  2026-12-30
 new     One file for a USB stick to try it: write it, start from it
 new     Settings > Storage: install on the SSD, next to Windows
+new     Settings > Storage: remove it from the SSD again
 better  Smaller download: Windows programs are a zStore add-on
 new     Settings > About > Update: new versions over Wi-Fi, signed
 new     Updates can install by themselves at night (off at first)

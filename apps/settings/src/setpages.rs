@@ -10,7 +10,7 @@ use super::super::scrolllist as sl;
 use super::*;
 use crate::at_pages::{TABS, PICKS, PV_PICKED, NEWS, ALL_NEWS, BY_OFFSET, CAL_MONTH, CAL_DAY};
 use crate::{cleanup, nettime, prefs, signins, version, zones};
-use crate::codes::setpages::{TAB, PICK, CMD, LEVEL, TRIES, KEEP, CAM, FWMODE, SLEEP, LOOK, TRIED, MODE, PREF, MESSAGE, RELEASE, ZONES_BY, MONTH, SET_DATE, TYPING, AUTO_TIME, CLOCK, DAY, FORGET, TICK, CLEAN, SOUND, GPU_USE, INSTALL, RESTART, UPDATE};
+use crate::codes::setpages::{TAB, PICK, CMD, LEVEL, TRIES, KEEP, CAM, FWMODE, SLEEP, LOOK, TRIED, MODE, PREF, MESSAGE, RELEASE, ZONES_BY, MONTH, SET_DATE, TYPING, AUTO_TIME, CLOCK, DAY, FORGET, TICK, CLEAN, SOUND, GPU_USE, INSTALL, RESTART, REMOVE, TO_WINDOWS, UPDATE};
 pub(super) use crate::codes::setpages::SHORTCUT;
 
 #[path = "lookpage.rs"]
@@ -1423,11 +1423,26 @@ fn install_card() -> Option<Card> {
     use crate::nvme::newpart::GOOD;
     use crate::ssdinstall::{Place, Stage};
     if crate::bootdev::booted().0 {
-        return None;
+        return Some(wide("REMOVE FROM THIS SURFACE", ORANGE, vec![note(&format!("{OS_NAME} runs from the SSD now. To take it off again, start from your USB stick (hold Volume Down, press Power) and open this page: it has a Remove... button then. Windows stays."))]));
     }
     let size = |blocks: u64| crate::files::size_text(blocks * 512);
-    let title = "INSTALL ON THIS SURFACE";
-    let items = match crate::ssdinstall::stage() {
+    let stage = crate::ssdinstall::stage();
+    let title = if matches!(stage, Stage::Removed) { "ON THIS SURFACE" } else { "INSTALL ON THIS SURFACE" };
+    // (Once it has ended, the drive has other partitions than the page remembers. Removing is
+    // so quick that the page may never have seen it at work.)
+    static LAST: AtomicU8 = AtomicU8::new(0);
+    let now = match stage {
+        Stage::Working(..) => 1,
+        Stage::Removed => 2,
+        _ => 0,
+    };
+    if LAST.swap(now, Ordering::Relaxed) != now && now != 1 {
+        let _ = crate::sched::spawn(|| {
+            look_for_room();
+            redraw_soon();
+        });
+    }
+    let items = match stage {
         Stage::Working(what, far) => vec![
             It::Big(format!("{}%", far / 10), String::from(what)),
             It::Bar(vec![(far, GREEN)]),
@@ -1437,6 +1452,12 @@ fn install_card() -> Option<Card> {
             It::Big(String::from("Installed"), String::new()),
             note(&format!("Restart, and {OS_NAME} starts from the SSD. Take the USB stick out once the screen goes dark, and keep it: it starts {OS_NAME} if the SSD ever doesn't.")),
             It::Buttons(vec![button("Restart now", Look::Blue, RESTART)]),
+        ],
+        Stage::Removed => vec![
+            It::Big(String::from("Removed"), String::new()),
+            note(&format!("{OS_NAME} is off the SSD, and Windows is as it was. This USB stick still starts {OS_NAME}.")),
+            note("To give Windows the space back: right-click Start there, open Disk Management, right-click drive C: and choose Extend Volume."),
+            It::Buttons(vec![button("Restart into Windows", Look::Blue, TO_WINDOWS)]),
         ],
         stage => {
             let place = PLACE.lock().clone();
@@ -1471,7 +1492,11 @@ fn install_card() -> Option<Card> {
                 v.insert(1, note(&e));
             }
             if matches!(*PLACE.lock(), Some(Place::Free(_) | Place::Ours(_))) {
-                v.push(if crate::accounts::is_admin() { It::Buttons(vec![button("Install...", Look::Blue, INSTALL)]) } else { note("Only an administrator can install it.") });
+                let mut b = vec![button("Install...", Look::Blue, INSTALL)];
+                if matches!(*PLACE.lock(), Some(Place::Ours(_))) {
+                    b.push(button("Remove...", Look::Red, REMOVE));
+                }
+                v.push(if crate::accounts::is_admin() { It::Buttons(b) } else { note("Only an administrator can install or remove it.") });
             }
             v
         }
@@ -1551,6 +1576,9 @@ fn storage() -> Pg {
             }
             _ => vec![wide("INTERNAL SSD", ORANGE, vec![note("No internal SSD found.")])],
         });
+        if crate::bootdev::booted().0 {
+            cards.rotate_left(1);
+        }
         cards
     } else {
         match locs.get(sel) {

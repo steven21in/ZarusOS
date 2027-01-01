@@ -129,7 +129,7 @@ src/musicapp.rs       the Music app: PLAYER.EXE's keys, menu commands, songs and
 src/user/applink.rs   events and pictures between the desktop and those programs (every finger point, fast part updates)
 src/user/draw.rs      system calls for DRAW.EXE (files, clipboard); src/user/edit.rs the same for EDITOR.EXE
 src/growstick.rs      a stick made from the .iso grows to its full size at the first start
-src/ssdinstall.rs     the Install button: where on the SSD it can go, the copy, the check that nothing else changed
+src/ssdinstall.rs     the Install and Remove buttons: where on the SSD it can go, the copy, the check that nothing else changed
 src/nvme/newpart.rs   a partition of our own in space no other one uses
 src/sysupdate.rs      new versions over the internet: the signed list, every file checked, put in place at the restart; `update wifi`
 src/user/getprog.rs   what UPDATER.EXE may do: fetch from where updates come from, nothing else

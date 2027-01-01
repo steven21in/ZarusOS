@@ -1,5 +1,5 @@
 //! A partition of our own on the SSD, for `ssdinstall`: made only in space that no partition
-//! uses, never by changing, moving or shrinking one that is there.
+//! uses, never by changing, moving or shrinking one that is there. `remove` deletes that one again.
 //!
 //! The order keeps the disk whole if the power goes: the empty FAT32 volume is written into
 //! the free space first (nothing points at it yet), then the backup partition table, then the
@@ -75,8 +75,8 @@ fn header(lba: u64, other: Option<u64>) -> Result<(Vec<u8>, Vec<u8>), String> {
     Ok((h, e))
 }
 
-/// The power went after `create` wrote the backup table and before the main one: the backup
-/// has one more partition, ours, and everything else is the same. The main table still counts.
+/// The power went after `create` wrote the backup table and before the main one, or after
+/// `remove` wrote the main one and before the backup: the backup has one more partition, ours, and everything else is the same. The main table still counts.
 fn cut_off(main: &[u8], backup: &[u8]) -> bool {
     let mut more = main.chunks(128).zip(backup.chunks(128)).filter(|(a, b)| a != b);
     let name: Vec<u8> = LABEL.encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -248,6 +248,47 @@ fn format(r: Room, label: &[u8; 11]) -> Result<(), String> {
     Ok(())
 }
 
+/// Give both tables (their headers, in the order to write them) the same new entries.
+fn write_tables(headers: [&Vec<u8>; 2], entries: &[u8]) -> Result<(), String> {
+    for h in headers {
+        let mut h = h.clone();
+        put(&mut h, 88, &crc32(entries).to_le_bytes());
+        let crc = header_crc(&h);
+        put(&mut h, 16, &crc.to_le_bytes());
+        let (at, list) = (u64_at(&h, 24), u64_at(&h, 72));
+        put_checked(list, entries, Room { first: list, last: list + (TABLE / 512) as u64 - 1 })?;
+        put_checked(at, &h, Room { first: at, last: at })?;
+    }
+    if Gpt::read()?.entries != entries {
+        return Err(String::from("the partition table didn't read back the same"));
+    }
+    Ok(())
+}
+
+/// Take our partition `f` (as `fence` found it) out of the table: its entry becomes empty,
+/// every other one stays as it is, and no other block is written. The main table goes first:
+/// cut off after it, what is left is what `cut_off` knows.
+pub fn remove(f: Fence) -> Result<(), String> {
+    let _one = FENCE_CHECK.lock();
+    let t = Gpt::read()?;
+    t.used()?;
+    // Still the only one that is ours, and the very one that was asked about.
+    let ours: Vec<Partition> = partitions()?.into_iter().filter(is_ours).collect();
+    let [p] = ours.as_slice() else { return Err(format!("{} partitions are labelled {LABEL}: none is deleted", ours.len())) };
+    let slot = (p.number - 1) as usize;
+    let e = &t.entries[slot * 128..(slot + 1) * 128];
+    if (p.first, p.last, p.guid) != (f.first, f.last, f.guid) || e[16..32] != f.guid || (u64_at(e, 32), u64_at(e, 40)) != (f.first, f.last) {
+        return Err(String::from("the partition isn't what it was a moment ago"));
+    }
+    // From here on nothing may write to it any more.
+    *FENCE.lock() = None;
+    let mut entries = t.entries.clone();
+    entries[slot * 128..(slot + 1) * 128].fill(0);
+    write_tables([&t.main, &t.backup], &entries)?;
+    crate::println!("nvme: partition {} \"{}\" deleted, blocks {}..={}", p.number, p.label, f.first, f.last);
+    Ok(())
+}
+
 /// Make an empty FAT32 partition called LABEL in `r`, which must still be free. Every
 /// other entry of the table stays as it is.
 pub fn create(r: Room) -> Result<(), String> {
@@ -276,19 +317,7 @@ pub fn create(r: Room) -> Result<(), String> {
     for (k, c) in LABEL.encode_utf16().enumerate() {
         put(e, 56 + k * 2, &c.to_le_bytes());
     }
-    for h in [&t.backup, &t.main] {
-        let mut h = h.clone();
-        put(&mut h, 88, &crc32(&entries).to_le_bytes());
-        let crc = header_crc(&h);
-        put(&mut h, 16, &crc.to_le_bytes());
-        let (at, list) = (u64_at(&h, 24), u64_at(&h, 72));
-        put_checked(list, &entries, Room { first: list, last: list + (TABLE / 512) as u64 - 1 })?;
-        put_checked(at, &h, Room { first: at, last: at })?;
-    }
-    let now = Gpt::read()?;
-    if now.entries != entries {
-        return Err(String::from("the partition table didn't read back the same"));
-    }
+    write_tables([&t.backup, &t.main], &entries)?;
     crate::println!("nvme: new partition {} \"{}\", blocks {}..={}", slot + 1, LABEL, r.first, r.last);
     Ok(())
 }
