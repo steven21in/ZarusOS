@@ -1,0 +1,5 @@
+[build]
+target = "x86_64-unknown-uefi"
+# The encryption crates' plain versions: threads here keep no AVX registers, and this
+# target can't build their AVX ones (see vendor/cpufeatures).
+rustflags = ["--cfg", "chacha20_backend=\"soft\"", "--cfg", "poly1305_backend=\"soft\""]

@@ -1,0 +1,23 @@
+[package]
+name = "user32"
+version = "0.1.0"
+edition = "2024"
+description = "Zarus OS's own user32.dll + gdi32.dll: windows, messages and drawing for Windows programs, written from scratch in Rust"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+linked_list_allocator = "0.10.6"
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"

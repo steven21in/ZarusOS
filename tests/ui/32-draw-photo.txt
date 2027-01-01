@@ -1,0 +1,109 @@
+title   Draw photo mode: light, curves, crop and straighten, resize, save as JPEG and with layers
+# (Without KVM, or on a busy computer, Draw is still at the last change when a tap comes and
+# takes it late: hence the long limits.)
+tap     @Dock:Draw
+waitfor view Draw
+waitfor target Draw:Tab(1) 40000
+wait    1500
+tap     @Draw:Swatch(4)
+wait    300
+run     tap 600 500 1100 500
+wait    400
+tap     @Draw:Swatch(9)
+wait    300
+run     tap 850 350 850 750
+wait    400
+tap     @Draw:Switch(1)
+waitfor target Draw:Value(0) 40000
+expect  draw.layers 2
+wait    400
+screen  draw-photo
+tap     @Draw:EditTab(2)
+waitfor target Draw:Curve 40000
+run     tap 1430 650 1430 690           # darker shadows
+waitfor draw.layers 3 40000
+wait    2500                            # (slow without KVM)
+run     tap 1600 530 1600 500           # brighter lights
+wait    2500
+screen  draw-curves
+tap     @Draw:Channel(1)
+wait    300
+tap     @Draw:EditTab(0)
+waitfor target Draw:Value(0) 40000
+run     tap 1513 455 1440 455           # exposure down: its own layer
+waitfor draw.layers 4 40000
+wait    2000
+tap     @Draw:Undo
+waitfor draw.layers 3 40000
+tap     @Draw:Redo
+waitfor draw.layers 4 40000
+tap     @Draw:Tab(1)
+waitfor target Draw:Layers 40000
+wait    400
+screen  draw-adjustments
+# Crop: straighten a little, wide shape, done; undo and redo change the size back and forth.
+tap     @Draw:Tool(Crop)
+waitfor target Draw:CropDone 40000
+run     tap 815 862 915 862
+wait    400
+tap     @Draw:Shape(4)
+wait    600
+screen  draw-crop
+tap     @Draw:CropDone
+waitfor no target Draw:CropDone 20000
+wait    1000
+screen  draw-cropped
+tap     @Draw:Undo
+wait    1500
+tap     @Draw:Redo
+wait    1500
+key     ctrl-s
+waitfor draw.sheet save 40000
+wait    400
+screen  draw-save-kinds
+tap     @Draw:SaveJpeg
+waitfor draw.dirty 0 20000
+# The Image menu, and Save As from the File menu: with every layer, then opened again.
+wait    5000                            # the "Saved" note goes away
+tap     @Menu(102)
+wait    800
+screen  draw-image-menu
+tap     @PanelItem(1)
+waitfor draw.sheet resize 40000
+tap     @Draw:Side(1080)
+wait    400
+screen  draw-resize
+tap     @Draw:ScaleDone
+waitfor draw.sheet none 40000
+wait    1500
+tap     @Menu(100)
+wait    800
+tap     @PanelItem(3)
+waitfor draw.sheet save 40000
+tap     @Draw:SaveLayers
+waitfor draw.dirty 0 20000
+tap     @Draw:New
+waitfor target Draw:Row(1) 40000
+tap     @Draw:Row(1)
+waitfor draw.layers 2 40000
+tap     @Draw:Open
+waitfor target Draw:Row(0) 40000
+tap     @Draw:Row(0)
+wait    400
+tap     @Draw:OpenChosen
+waitfor draw.layers 4 20000
+expect  draw.dirty 0
+tap     @Draw:Tab(0)
+waitfor target Draw:Value(0) 40000
+wait    5000
+mask    1500 0 420 64                   # menu bar clock
+mask    530 210 420 60                  # the file's name: other tests leave a Drawing.ora too
+screen  draw-photo-again
+# Its settings can still be changed.
+tap     @Draw:Reset
+waitfor draw.dirty 1 40000
+tap     @WinClose
+waitfor target Draw:SheetDrop 40000
+tap     @Draw:SheetDrop
+waitfor view Home
+wait    800

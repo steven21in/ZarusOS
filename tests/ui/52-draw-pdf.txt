@@ -1,0 +1,119 @@
+title   Draw and PDF files: open one from Files, find words, mark it, move and add pages, save, a drawing as a PDF
+run     open 0
+waitfor view Terminal
+wait    3000
+type    cd /; mkdir Papers; cp ZARUS/THREE.PDF Papers/Three.pdf; clear
+key     ret
+wait    1500
+run     uitest reset
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)
+wait    1500
+run     files cd Papers
+wait    1500
+run     files select 0
+wait    500
+key     ret
+waitfor view Draw 20000
+waitfor draw.pages 3 20000
+expect  draw.page 1
+expect  draw.dirty 0
+wait    3000                            # the pages and the small ones get drawn
+screen  draw-pdf
+# Keys: to the end, back, finding.
+key     end
+waitfor draw.page 3
+key     home
+waitfor draw.page 1
+key     ctrl-f
+waitfor draw.typing 1
+type    page 3
+waitfor draw.find 1 of 2 10000
+key     ret
+waitfor draw.page 3
+wait    1500
+screen  draw-pdf-find
+key     esc
+waitfor draw.typing none
+# Marking: a line with the pen, and words.
+key     home
+waitfor draw.page 1
+key     p
+waitfor draw.tool Pen
+run     tap 700 500 1100 560
+waitfor draw.marks 1
+tap     @Draw:Undo
+waitfor draw.marks 0
+tap     @Draw:Redo
+waitfor draw.marks 1
+key     t
+waitfor draw.tool Text
+run     tap 1000 400
+waitfor draw.typing 1
+type    ok
+tap     @Draw:Pdf(TypeDone)
+waitfor draw.marks 2
+# The pages: the first one turned and moved back.
+tap     @Draw:Pdf(Pages(true))
+waitfor draw.view pages
+tap     @Draw:Pdf(Cell(0))
+waitfor draw.chosen 1
+tap     @Draw:Pdf(Turn(true))
+tap     @Draw:Pdf(Shift(true))
+wait    2500
+screen  draw-pdf-pages
+key     ctrl-s
+waitfor draw.dirty 0 20000
+expect  log "saved Documents\Three edited.pdf"
+tap     @Draw:Pdf(Extract)
+wait    1500
+expect  log "saved Documents\Three page 2.pdf"
+# Merged with that page.
+tap     @Draw:Pdf(Add)
+waitfor draw.sheet open
+tap     @Draw:Row(0)
+wait    400
+tap     @Draw:OpenChosen
+waitfor draw.pages 4 20000
+tap     @Draw:Save
+waitfor draw.dirty 0 20000
+# A new drawing instead, saved as a PDF.
+tap     @Draw:New
+waitfor target Draw:Row(1)
+tap     @Draw:Row(1)
+waitfor draw.pdf none
+key     ctrl-s
+waitfor draw.sheet save
+wait    400
+tap     @Draw:SavePdf
+waitfor log "saved Documents\Drawing.pdf" 20000
+tap     @WinClose
+waitfor view Files
+# A PDF with a photo (JPEG) in it: the first Draw with PDFs stopped at one.
+run     uitest reset
+run     open 0
+waitfor view Terminal
+wait    1500
+type    cd /; mkdir Snaps; cp ZARUS/PHOTO.PDF Snaps/Photo.pdf; clear
+key     ret
+wait    1500
+run     uitest reset
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)
+wait    1500
+run     files cd Snaps
+wait    1500
+run     files select 0
+wait    500
+key     ret
+waitfor view Draw 20000
+waitfor draw.pages 1 20000
+wait    3000                            # the page gets drawn
+expect  view Draw
+expect  draw.page 1
+tap     @WinClose
+waitfor view Files

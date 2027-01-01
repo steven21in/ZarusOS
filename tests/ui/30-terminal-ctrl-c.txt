@@ -1,0 +1,19 @@
+title   Ctrl+C in the Terminal stops Zarus OS's own long commands too
+run     open 0
+waitfor view Terminal
+type    cd /; clear
+key     ret
+type    power pins 60                   # watches for a minute
+key     ret
+waitfor log power pins: watching 15000
+key     ctrl-c
+wait    500
+type    echo code $?
+key     ret
+waitfor log code 130 15000
+expect  no log power pins: done
+type    later 4000 zzz
+key     ret
+key     ctrl-c                          # stops what a command left running
+wait    5000
+expect  no log unknown command

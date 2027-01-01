@@ -1,0 +1,14 @@
+name Draw
+by Zarus OS
+line Paint, edit photos, work with PDFs
+about Layers, brushes, photo tools and PDFs in one app.
+about Paint with brushes that have their own settings, shapes, gradients and text. Edit photos with curves, crop, healing and cloning. Opens and saves PNG, JPEG, BMP, OpenRaster and Photoshop files.
+about Read PDFs, find words in them, highlight and write on them, and turn, move, merge and split their pages.
+system 0.7
+licence Apache 2.0
+code https://github.com/steven21in/zdraw
+uses the files you open
+internet no
+news The first version in zStore
+news Opens PDFs: read, find words, highlight, write on them
+news Turn, move, merge and split the pages of PDFs

@@ -1,0 +1,5 @@
+title   Screenshot editor: Delete before the file has been written still deletes it
+run     shotedit delete                  # screenshot, editor, Delete at once
+waitfor log "still being saved, deleted after that" 10000
+waitfor log ".PNG deleted" 20000
+expect  view Home

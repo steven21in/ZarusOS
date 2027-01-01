@@ -1,0 +1,65 @@
+title   Settings > Notifications: each app is off, silent or pops up a card, with or without a sound
+run     notices usual
+run     sound volume 30
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(16)
+wait    600
+tap     @Set(20106)                      # Files
+wait    600
+mask    1280 0 640 64                    # the clock
+mask    880 710 860 300                  # the latest ones and the count: other tests' too
+mask    1120 75 90 60                    # the time on the card
+screen  notifications-page
+run     notify Files: silent one
+wait    500
+expect  menu null                        # the dot only
+tap     @Set(20982)                      # Pop up
+wait    400
+tap     @Set(20983)                      # with a sound
+waitfor log "sound: notification played"
+wait    2100                             # one sound in 2 s
+run     notify Files: loud one
+waitfor menu banner
+run     notify Draw: silent, the card stays on Files
+expect  menu banner                      # (few steps here: it goes after 4 s)
+screen  notifications-card 460 60 1000 120
+waitfor log "sound: notification played"
+tap     @Set(20990)                      # another tune: Harp, heard at once
+waitfor log "sound: notification played: harp"
+tap     @Set(20986)                      # Chime
+waitfor log "sound: notification played: chime"
+tap     @Set(20984)                      # Try it, with no wait after the last one
+waitfor log "sound: notification played: chime"
+waitfor menu null 12000                  # its card goes by itself after 4 s (a busy PC is slower)
+mask    1700 340 40 610                  # the scroll bar: as long as the latest ones say
+screen  notifications-tunes
+run     notify Files: a new card to tap
+waitfor menu banner
+tap     @PanelItem(0)                    # the card opens its app
+waitfor view Files
+tap     @WinClose
+waitfor view Settings
+tap     @WinClose
+waitfor view Home
+run     notices files off
+run     notify Files: nobody sees this
+waitfor log "notification (off): Files: nobody sees this"
+wait    300
+expect  menu null
+run     notices battery off              # a warning can't be off
+expect  log "battery can be silent, but not off"
+run     notify Low battery: 9% left
+waitfor menu banner
+key     meta_l-n                         # the list, with its way to the settings
+waitfor menu notifications
+tap     @PanelItem(201)
+waitfor view Settings
+expect  target Set(20982)
+tap     @WinClose
+waitfor view Home
+run     notices draw popup echo
+run     notices
+expect  log "Pop up, Echo"
+run     notices usual
+run     sound volume 50

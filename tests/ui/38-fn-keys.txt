@@ -1,0 +1,15 @@
+title   Fn keys: mute, volume and brightness keys are read, and screen capture takes a screenshot
+run     sound unmute
+run     sound volume 50
+run     bt media ea
+waitfor log "volume 40%"
+run     bt media e2
+waitfor log "sound muted"
+run     bt media e9
+waitfor log "volume 50%"
+run     bt media 70
+waitfor log "brightness"
+run     bt media 65
+waitfor log "screenshot: SHOT" 20000     # saving it can take a while
+run     bt keys
+waitfor log "media key 0x70"

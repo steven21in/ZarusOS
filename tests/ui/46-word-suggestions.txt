@@ -1,0 +1,84 @@
+title   On-screen keyboard: suggested words, corrections, taking one back, learned words in Settings
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+run     tap 900 500
+waitfor edit.keys 1
+wait    700
+expect  edit.offers ""
+tap     "@Edit:Key(Shift)"
+tap     "@Edit:Key(Char('T'))"
+tap     "@Edit:Key(Char('e'))"
+tap     "@Edit:Key(Char('h'))"
+waitfor edit.offers "Teh|The|Tehran"
+mask    1500 0 420 64                   # menu bar clock
+screen  word-suggestions
+# Space puts the correction in; Backspace takes it back, and the word is learned.
+tap     "@Edit:Key(Char(''))"
+waitfor edit.text "The "
+tap     "@Edit:Key(Back)"
+waitfor edit.text "Teh "
+tap     "@Edit:Key(Char('g'))"
+tap     "@Edit:Key(Char('o'))"
+tap     "@Edit:Key(Char('o'))"
+tap     "@Edit:Key(Char('d'))"
+tap     "@Edit:Key(Char(''))"
+waitfor edit.text "Teh good "
+tap     "@Edit:Key(Char('m'))"
+waitfor edit.offers "m|morning|more"
+tap     "@Edit:Offer(1)"
+waitfor edit.text "Teh good morning "
+# The space gives way to a sign.
+tap     "@Edit:Key(Page)"
+tap     "@Edit:Key(Char('!'))"
+waitfor edit.text "Teh good morning!"
+wait    5000                            # what was learned goes to the drive
+tap     @WinClose
+waitfor edit.sheet unsaved
+tap     @Edit:No
+waitfor view Home
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(4)
+wait    800
+tap     @Set(20001)                     # On-screen
+wait    800
+screen  settings-while-typing
+run     multi 1280 800 -> 1280 450      # down to the button
+wait    1200
+expect  target Set(20606)
+tap     @Set(20606)                     # Forget
+wait    800
+tap     @PanelItem(1)                   # Forget, in the question
+wait    1000
+expect  no target Set(20606)
+# No corrections: what is typed stays.
+tap     @Set(20604)
+wait    500
+tap     @WinClose
+waitfor view Home
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+run     tap 900 500
+waitfor edit.keys 1
+wait    700
+tap     "@Edit:Key(Char('t'))"
+tap     "@Edit:Key(Char('e'))"
+tap     "@Edit:Key(Char('h'))"
+tap     "@Edit:Key(Char(''))"
+waitfor edit.text "teh "
+tap     @WinClose
+waitfor edit.sheet unsaved
+tap     @Edit:No
+waitfor view Home
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(4)
+wait    600
+tap     @Set(20001)
+wait    600
+tap     @Set(20604)
+wait    500
+tap     @WinClose
+waitfor view Home

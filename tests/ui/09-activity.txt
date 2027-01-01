@@ -1,0 +1,10 @@
+title   Activity Monitor lists the open apps and can end them all
+tap     @Dock:Settings                  # something to end
+waitfor view Settings
+tap     @Dock:Activity
+waitfor view Activity
+expect  target EndAll
+tap     @EndAll
+wait    800
+expect  no running Settings
+expect  running Activity

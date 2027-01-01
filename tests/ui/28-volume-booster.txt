@@ -1,0 +1,38 @@
+title   Volume booster: its switch in Settings > Sound lets every volume slider go to 200%, off it ends at 100% again
+run     sound volume 90
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(13)
+wait    600
+tap     @Set(20698)                      # Volume booster, on
+wait    600
+tap     @WinClose
+waitfor view Home
+run     sound volume 150
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(13)
+wait    600
+screen  volume-booster-page
+tap     @WinClose
+waitfor view Home
+run     uitest hold
+run     sound up                         # 160%
+waitfor menu level
+screen  volume-booster-pill 0 60 640 120
+run     uitest go
+waitfor menu null
+key     meta_l-a
+waitfor menu "control centre" 10000
+wait    1500                            # (it slides in)
+screen  volume-booster-cc 1200 420 680 100
+key     meta_l-a
+wait    600
+run     sound booster off
+run     uitest hold
+run     sound up                         # stays at 100%
+waitfor menu level
+screen  volume-booster-off 0 60 640 120
+run     uitest go
+waitfor menu null
+run     sound volume 50

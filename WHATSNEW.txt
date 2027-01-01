@@ -1,0 +1,200 @@
+# What Settings > About shows as "What's new". The top version is the version of Zarus OS
+# (build.rs reads it), so this file is the only place to change it.
+#
+# With a change people can notice, add one line to the top version (at most about 60
+# characters, in plain words). A new day of changes gets a new version above the others.
+#   new     something Zarus OS couldn't do before
+#   better  something that works or looks better
+#   fixed   something that was broken
+
+0.7  2026-12-30
+new     One file for a USB stick to try it: write it, start from it
+new     Settings > Storage: install on the SSD, next to Windows
+new     Settings > About > Update: new versions over Wi-Fi, signed
+new     Updates can install by themselves at night (off at first)
+new     The system has a new name: Zarus OS
+new     Bluetooth: speakers can pair, and play the sound
+new     Bluetooth speakers: their buttons and volume work here
+new     A paired Bluetooth speaker reconnects when switched on
+better  A camera driver that crashes no longer stops the system
+fixed   Bluetooth: Add device no longer disconnects the keyboard
+fixed   Pairing a speaker twice no longer blames another one
+fixed   A Bluetooth scan no longer runs far longer than it says
+fixed   The swap file leaves room on a nearly full drive
+new     GO! menu: Force Quit for the app in front
+new     zStore: apps for Zarus OS and their updates
+new     zStore updates the Text Editor too
+new     zStore can bring large apps, and remove apps again
+new     Opening an app that isn't here offers it in zStore
+fixed   No thin bar is left behind while a window is minimised
+new     Draw opens PDFs: read, find words, highlight, write on them
+new     Draw: turn, move, merge and split the pages of PDFs
+fixed   The Bluetooth keyboard reconnects at the first key press
+better  Face ID's recognition can no longer stop Zarus OS
+better  Files can no longer stop Zarus OS
+better  Settings can no longer stop Zarus OS
+better  The heart of the system is a quarter smaller
+fixed   The dock closes up when a minimised Windows program ends
+fixed   Maximising or restoring a window no longer garbles it
+fixed   A Bluetooth keyboard key wakes the screen at once
+fixed   Graphics chip effects work again after the 3D driver update
+new     Settings > Advanced: switches that needed the Terminal
+new     Settings > Display > Graphics: switch each graphics chip use
+new     Tap the battery: gauges, and how fast the processor may run
+better  Slows down less when warm, so videos stay smoother
+better  The battery panel tells when the Surface itself slows it down
+better  Starts the desktop first, then the other drivers
+better  Wi-Fi starts right after the desktop, not after USB
+better  Bluetooth and cable network start sooner with a USB hub
+better  A hanging Bluetooth or network driver can't stop the start
+better  Apps' programs are read when opened, not at every start
+better  The Gallery runs by itself: a crash there closes only it
+better  The malware scanner runs by itself: a bad file can't crash us
+fixed   A program can't move or delete Zarus OS's own files
+fixed   Esc on small keyboards leaves a video's full screen
+new     Windows programs can play sound, Brave included
+fixed   Brave no longer hangs now and then as it starts
+fixed   Firewall asks a browser once, not again for every site
+fixed   Brave's pop-ups (like the Widevine offer) show instead of an empty black box
+fixed   Windows programs with sound (Brave) no longer keep a processor busy in the background
+fixed   A browser allowed the internet "Always" in Privacy isn't asked again by the firewall
+fixed   Brave takes taps and clicks on its pages, and closes, with a pop-up showing
+fixed   Brave no longer crashes when a site asks for Widevine (Netflix)
+fixed   Netflix's video servers are no longer blocked as malware sites
+fixed   Updates no longer stop with a red screen on big files
+new     After a freeze, the screen says which part got stuck
+new     A freeze after 3D programs ran ends in a restart
+
+0.6  2026-12-26
+better  Runs slower when hot, so the Surface stays cooler
+new     The top bar shows the temperature, next to the battery
+new     Activity Monitor > Power shows the temperature
+new     Camera: the volume buttons zoom in and out
+better  Sound, pictures and touch go first when it's busy
+new     Volume booster in Settings > Sound: up to 200%
+fixed   Stripes no longer flash in a window as it opens
+new     Suggested words in every app, with either keyboard
+new     Tap a suggested word, or press Alt with its number
+fixed   Camera: no flicker while it opens or changes size
+
+0.5  2026-12-25
+better  Battery lasts longer when nobody touches the Surface
+new     Low memory: apps not used for longest close first
+new     Such an app opens again with its files; unsaved work stays
+better  Low memory: Windows programs move to the swap file sooner
+better  Sleep wakes the processor less often
+new     Windows, menus and the dock move on springs, like Android
+new     On-screen keyboard suggests words: Text Editor, web pages
+new     It corrects slips; Backspace takes a correction back
+new     Notifications: choose the tune for each app
+new     Antivirus page in Settings, with Scan Now and history
+better  Dock zoom is smoother: icons are scaled, not redrawn
+better  Menus and folders open faster: glass by the graphics chip
+better  Faster downloads and videos over Wi-Fi
+new     Light look for every app: always, or by the hour
+new     Themes: eight looks with own colour, font and icons
+new     Pick the accent colour, font and icon style yourself
+better  Windows open, close and maximise scaled by the graphics chip
+new     Notifications page: each app silent, popping up, or off
+new     Notifications can make a sound, app by app
+new     Ransomware protection for Documents, Pictures and more
+new     An update that doesn't start undoes itself
+new     Installers show a verified publisher only if signed right
+better  Malware scanner: 4,412 pattern rules (was 3,286)
+new     Wallpaper: eight pictures, plain colours or your own photo
+new     Gallery and Files: use a photo as the wallpaper
+new     The keyboard's play, next and previous keys work
+new     Gallery: make a highlight video of photos or a story
+new     Gallery: make an animated GIF of photos
+new     Gallery and Files show GIF pictures; the Gallery plays them
+new     Text Editor: colours for code, in 26 kinds of files
+new     Text Editor: column selection, to edit many lines at once
+new     Text Editor: Split View, for two files or two places in one
+new     Text Editor: bookmarks (Ctrl+F2, then F2)
+new     Text Editor: sort lines, remove duplicates, change case
+new     Text Editor: shows which brackets belong together
+better  Text Editor: a toolbar of its own, above the tabs
+better  Dragged windows are moved by the graphics chip
+
+0.4  2026-12-24
+new     Text Editor: Find in Files (Ctrl+Shift+F), with replace
+new     Text Editor: tabs, find and replace with patterns (regex)
+new     Rest the pointer on an icon to see its name, everywhere
+fixed   Closing a Windows program gives back all its memory
+new     Windows typing keys: Ctrl+Left, Shift to select, undo...
+better  Long updates are no longer cut off by sleep
+better  Gallery: hold a photo to select it, slide to select more
+new     Gallery: a toolbar for size, order, slide show and more
+new     Gallery: collages of 2 to 9 photos, in many layouts
+new     Gallery: stories, made from the photos of days in a row
+new     Gallery: a private album, encrypted with its own password
+new     Gallery: search by name, date, album or kind (Ctrl+F)
+new     Gallery: Clean Up finds copies and similar shots
+new     Gallery: its Recycle Bin, to restore or delete for good
+new     Gallery: photos by day, albums, favourites, photo details
+new     Gallery: move and copy photos to albums, Edit in Draw
+better  Programs that run as several processes share memory
+better  Windows programs save and share files much faster
+better  Windows programs can't change the system's own files
+better  Windows programs load only what they use, once for all
+fixed   Moved, renamed and restored files keep their date
+new     Gallery: slide show (F11), arrow keys, select several, Del
+new     Gallery shows JPG photos too
+fixed   Control Centre's sliders no longer get stuck or mixed up
+new     Volume slider in Control Centre and under the volume keys
+new     Gallery is an app of its own, and scrolls to older photos
+new     Sound page in Settings, and the microphone works
+better  The time comes from the internet, right in any time zone
+new     Draw: more layers, blend modes, masks and layered files
+new     Draw: write on a picture, shapes, gradients, palettes
+new     Draw: pencil, chalk, bristle, spray; set up each brush
+new     Draw: select a part, move it, edit it on its own
+new     Draw: remove blemishes, clone, blur and sharpen
+new     Draw: crop, straighten, light, colour, curves and JPEG
+new     Draw: opens and saves Photoshop files with their layers
+new     Draw: 16 bit photos keep all their colours when edited
+better  Draw: phone and camera photos show their true colours
+better  Draw's Open window: folders, drives, previews and Recent
+better  A new start-up tune
+fixed   Slider labels stay readable at every setting
+fixed   Settings > About shows that sound works
+fixed   Wrong time after picking a time zone
+better  Ctrl+C in Terminal stops every long command
+fixed   A letter could be typed twice when the system was busy
+fixed   Some sounds began with a short stutter
+fixed   Delete in the screenshot editor missed taps
+better  Auto brightness follows the light in the room more evenly
+fixed   Control Centre's sliders follow the right finger height
+new     The volume buttons on the Surface's edge work
+
+0.3  2026-12-23
+new     Draw is a real paint and photo app, with layers
+new     Resize any window from its edges and corners
+new     A tune at start-up, and a volume that is remembered
+new     Night light, clock and date formats, lock screen message
+new     Version, build and what's new in Settings > About
+new     Time zones and a calendar in Settings > About
+new     Storage clean-up, and a history of sign-ins
+new     Malware scanner checks programs with pattern rules
+new     Horizon start-up, shutdown and restart animation
+better  Every Settings page has the detailed layout
+better  Tear-free screen, and lists that glide with your finger
+better  Maximised windows keep the menu bar and title bar
+better  Four-finger pinch and swipe up, like on an iPad
+fixed   A stray tap can't turn off Face ID's camera
+fixed   Quit apps open fresh instead of where they stopped
+
+0.2  2026-12-22
+new     Face ID finds your face anywhere in the picture
+new     Profile photos, and photos of failed sign-ins
+new     Linux-style Terminal, and a System Log app
+better  Camera learns the best settings, with less noise in the dark
+better  Lock screen with a large clock and the Face ID ring
+fixed   Tapping Connect in Wi-Fi no longer freezes the Surface
+fixed   Taps on the Settings icons open the right page
+fixed   A rare crash while switching between programs
+
+0.1  2026-12-21
+new     Starts from the internal SSD, beside Windows
+new     Wi-Fi and Bluetooth pages with signal and traffic
+better  Windows programs start faster

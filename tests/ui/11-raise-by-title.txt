@@ -1,0 +1,8 @@
+title   Tapping the middle of a back window's title bar brings it forward
+known   2026-12-21: taps on the title's middle do nothing (its left part and body work)
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Dock:Activity
+waitfor view Activity
+tap     960 173                         # Settings' title, above Activity Monitor's window
+waitfor view Settings

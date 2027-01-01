@@ -1,0 +1,30 @@
+title   Camera app: the Front / Infrared / Back buttons switch, focus row (Back: Auto / Locked / Focus now; Front: fixed focus)
+run     open 1
+waitfor front Camera
+wait    2000
+expect  target Cam(10)
+expect  target Cam(11)
+expect  target Cam(12)
+mask    1400 0 520 60
+screen  camera-front
+tap     @Cam(11)
+wait    3000
+screen  camera-infrared
+tap     @Cam(12)
+wait    3000
+expect  target Cam(80)
+expect  target Cam(82)
+tap     @Cam(81)
+wait    800
+screen  camera-back-locked
+tap     @Cam(80)
+tap     @Cam(10)
+wait    2000
+# The other settings are on a second page in a window this short.
+tap     @Cam(76)
+wait    600
+expect  target Cam(41)
+expect  target Cam(60)
+expect  target Cam(53)
+expect  no target Cam(20)
+screen  camera-adjust

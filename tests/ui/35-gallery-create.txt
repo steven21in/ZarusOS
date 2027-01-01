@@ -1,0 +1,67 @@
+title   Gallery: a collage of picked photos, and stories
+# (Made-up photos in a folder of their own: 14 of today and yesterday, 6 of a day in 2025.)
+run     cam demo 20
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 20 10000
+# Stories: the title first, then the photos; Esc ends it. (Before the collage is saved: that
+# has the time of day the test runs at, and would change which photo is a story's cover.)
+tap     @Cam(121)
+waitfor gallery.page albums
+wait    1500
+tap     @Cam(62001)
+waitfor gallery.page stories
+expect  gallery.stories 2
+wait    1000
+screen  gallery-stories 192 143 1536 831
+tap     @Cam(63001)
+waitfor gallery.slideshow (title) 10000
+key     spc                              # held on its title, also while that still fades in
+wait    1500
+screen  gallery-story-title 0 0 1920 1200
+key     spc
+waitfor gallery.slideshow IMG_0001.PNG 10000
+key     right
+waitfor gallery.slideshow IMG_0002.PNG 6000
+key     left
+waitfor gallery.slideshow IMG_0001.PNG 6000
+key     esc
+waitfor gallery.slideshow null 3000
+expect  gallery.page stories
+key     esc
+waitfor gallery.page albums
+tap     @Cam(120)
+waitfor gallery.page photos
+tap     @Cam(109)
+tap     @Cam(200)
+tap     @Cam(201)
+tap     @Cam(202)
+tap     @Cam(203)
+tap     @Cam(204)
+waitfor gallery.selected 5
+tap     @Cam(147)
+waitfor gallery.page collage
+waitfor gallery.collage 5 10000
+wait    600
+screen  gallery-collage 192 143 1536 831
+# Another layout, shape, frame and colour; two photos change places.
+tap     @Cam(150)
+tap     @Cam(150)
+tap     @Cam(151)
+tap     @Cam(151)
+tap     @Cam(152)
+tap     @Cam(153)
+tap     @Cam(160)
+tap     @Cam(161)
+tap     @Cam(162)
+wait    600
+screen  gallery-collage-changed 192 143 1536 831
+tap     @Cam(148)
+waitfor gallery.page photos 20000
+waitfor gallery.items 21 10000
+waitfor gallery.open IMG_0021.PNG 10000
+waitfor gallery.loaded true 10000
+tap     @WinClose
+run     cam demo 0

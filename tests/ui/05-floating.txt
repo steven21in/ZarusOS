@@ -1,0 +1,13 @@
+title   A second app opens over the first, which stays floating behind it
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Dock:Activity
+waitfor view Activity
+expect  running Settings
+expect  running Activity
+expect  floating.0.app Settings
+mask    1500 0 420 64                   # menu bar clock
+mask    440 790 1440 270                # CPU, memory and up-time numbers change
+screen  floating-two-windows
+tap     @Raise:Settings                 # tap the window behind: it comes forward
+waitfor view Settings

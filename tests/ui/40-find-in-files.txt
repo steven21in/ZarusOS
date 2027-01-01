@@ -1,0 +1,81 @@
+title   Text Editor: Find in Files with a pattern, replace in the ticked files, one undo, Stop
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+wait    800
+type    uifind_all one
+key     ret
+type    uifind_all two
+key     ctrl-s
+waitfor edit.sheet save
+type    uitest-find-a
+wait    500
+tap     @Edit:Yes
+waitfor edit.name uitest-find-a.txt 15000
+waitfor edit.dirty 0 15000
+key     ctrl-n
+waitfor edit.tabs 2
+type    run uifind_logs here
+key     ctrl-s
+waitfor edit.sheet save
+type    uitest-find-b
+wait    500
+tap     @Edit:Yes
+waitfor edit.name uitest-find-b.txt 15000
+waitfor edit.dirty 0 15000
+key     ctrl-w
+waitfor edit.tabs 1
+# In the folder of the open file, which is Documents.
+key     ctrl-shift-f
+waitfor edit.panel 1
+tap     @Edit:Regex
+type    uifind_(\w+)
+key     tab
+type    kept_$1
+key     ret
+waitfor edit.found "3 matches in 2 files" 20000
+waitfor edit.busy 0 20000
+tap     @Edit:TickLine(0,0)
+waitfor edit.ticked 2
+wait    5000                            # the note about saving goes away
+mask    1500 0 420 64                   # menu bar clock
+mask    410 555 300 44                  # how many files there are
+screen  editor-find-in-files
+tap     @Edit:ReplaceTicked
+waitfor edit.busy 0 20000
+waitfor edit.found "1 match in 1 file" 10000
+# The file that was closed was changed on the drive; its line opens there.
+key     ctrl-z
+waitfor edit.found "3 matches in 2 files" 20000
+waitfor edit.undo 0
+key     ctrl-y
+waitfor edit.found "1 match in 1 file" 20000
+tap     @Edit:Hit(0,0)
+waitfor edit.panel 0
+expect  edit.name uitest-find-a.txt
+expect  edit.text "uifind_all one"
+key     down
+waitfor edit.text "kept_all two"
+# One undo there takes it back in every file.
+key     ctrl-z
+wait    1500
+key     ctrl-shift-f
+waitfor edit.panel 1
+waitfor edit.found "3 matches in 2 files" 20000
+# The whole drive, picked in the sheet of folders; a search stops at once.
+tap     @Edit:Browse
+waitfor edit.sheet folder
+tap     @Edit:UpFolder
+wait    800
+tap     @Edit:Yes
+waitfor edit.sheet none
+tap     @Edit:Look
+waitfor edit.found "3 matches in 2 files" 60000
+waitfor edit.busy 0 60000
+tap     @Edit:Look
+tap     @Edit:Look
+waitfor edit.busy 0 3000
+key     esc
+waitfor edit.panel 0
+tap     @WinClose
+waitfor view Home

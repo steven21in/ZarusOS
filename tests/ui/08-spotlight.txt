@@ -1,0 +1,4 @@
+title   The magnifier opens Spotlight
+tap     @Search
+waitfor spotlight true
+screen  spotlight

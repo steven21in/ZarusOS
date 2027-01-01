@@ -1,0 +1,37 @@
+# Leaves its folders on the emulator's disk (made anew for each run): keep it last.
+title   Rows scrolled off the top of Files leave nothing in or above its title bar
+run     open 0
+waitfor view Terminal
+type    cd /; clear
+key     ret
+type    mkdir F01 F02 F03 F04 F05 F06 F07 F08 F09 F10
+key     ret
+type    mkdir F11 F12 F13 F14 F15 F16 F17 F18 F19 F20
+key     ret
+type    mkdir F21 F22 F23 F24 F25 F26 F27 F28 F29 F30
+key     ret
+type    mkdir F31 F32 F33 F34 F35 F36 F37 F38 F39 F40
+key     ret
+wait    800
+run     uitest reset
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)                      # the drive, in Files' side list
+wait    1500
+key     down
+key     down
+key     down
+key     down
+key     down
+key     down
+key     down
+wait    800
+run     open 5                          # Files behind it: shown from its kept picture
+waitfor view Sensors
+wait    800
+screen  files-scrolled-title 192 62 1536 140
+tap     @WinClose
+wait    500
+tap     @WinClose
+waitfor view Home

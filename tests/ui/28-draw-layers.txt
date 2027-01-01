@@ -1,0 +1,118 @@
+title   Draw layers: add one, blend it, fade it, mask it, move and merge, save with layers, open it again
+tap     @Dock:Draw
+waitfor view Draw
+waitfor target Draw:Tab(1)
+wait    1500
+tap     @Draw:Swatch(4)
+wait    300
+run     tap 600 500 1100 500
+wait    400
+tap     @Draw:Tab(1)
+waitfor target Draw:Layers
+tap     @Draw:Do(AddLayer)
+waitfor draw.layers 3
+tap     @Draw:Tab(0)
+waitfor target Draw:Swatch(9)
+tap     @Draw:Swatch(9)
+wait    300
+run     tap 850 350 850 750
+wait    400
+tap     @Draw:Tab(1)
+waitfor target Draw:Modes
+tap     @Draw:Modes
+waitfor draw.sheet modes
+wait    400
+screen  draw-modes
+tap     @Draw:Mode(1)
+waitfor draw.mode Multiply
+tap     @Draw:LayerOpacity
+waitfor draw.opacity 50
+tap     @Draw:MaskButton
+waitfor draw.mask 1
+run     tap 780 700 920 700
+wait    5000                            # the note about the mask goes away
+screen  draw-layers
+key     ctrl-s
+waitfor draw.sheet save
+wait    400
+screen  draw-save-as
+tap     @Draw:SaveLayers
+waitfor draw.dirty 0 20000
+tap     @Draw:Layer(2)
+waitfor draw.mask 0
+tap     @Draw:Do(LayerDown)
+waitfor draw.layer 1
+tap     @Draw:Undo
+waitfor draw.layer 2
+tap     @Draw:Do(MergeDown)
+waitfor draw.layers 2
+tap     @Draw:New
+waitfor target Draw:Row(1)
+tap     @Draw:Row(1)
+waitfor target Draw:SheetDrop
+tap     @Draw:SheetDrop
+waitfor draw.dirty 0
+tap     @Draw:Open
+waitfor target Draw:Row(0)
+tap     @Draw:Row(0)
+wait    400
+tap     @Draw:OpenChosen
+waitfor draw.layers 3 20000
+expect  draw.dirty 0
+wait    5000
+screen  draw-layers-again
+tap     @WinClose
+waitfor view Home
+wait    800
+expect  no target Draw:Undo
+# Files opens it in Draw too. A folder of its own: other tests leave pictures around.
+run     open 0
+waitfor view Terminal
+type    cd /; mkdir Layers; cp Pictures/Drawing.ora Layers; clear
+key     ret
+wait    1500
+run     uitest reset
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)
+wait    1500
+run     files cd Layers
+wait    1500
+run     files select 0
+wait    500
+key     ret
+waitfor view Draw 20000
+waitfor draw.layers 3 20000
+expect  draw.dirty 0
+# The Open window: the file is the first of Recent; to its folder by typing its name.
+tap     @Draw:Open
+waitfor draw.sheet open
+expect  draw.folder Recent
+tap     @Draw:Row(0)
+waitfor draw.chosen Drawing.ora
+tap     @Draw:Drive(0)
+wait    1000
+expect  draw.chosen -
+type    layers
+wait    500
+expect  draw.files 1
+key     ret
+waitfor draw.files 1
+wait    2500                            # the small picture
+mask    1500 0 420 64                   # menu bar clock
+mask    340 330 246 560                 # the places: which folders there are depends
+screen  draw-open-folder
+tap     @Draw:FolderUp
+wait    1000
+tap     @Draw:Back
+waitfor draw.files 1
+tap     @Draw:AsList(true)
+wait    800
+tap     @Draw:Row(0)
+wait    400
+tap     @Draw:Row(0)
+waitfor draw.sheet none
+waitfor draw.layers 3 20000
+tap     @WinClose
+wait    800

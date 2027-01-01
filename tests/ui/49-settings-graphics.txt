@@ -1,0 +1,39 @@
+title   Settings > Display & Brightness > Graphics: a switch for each use of the graphics chip, kept in PREFS.TXT
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(3)                          # Display & Brightness
+wait    600
+tap     @Set(20004)                      # Graphics
+wait    800
+screen  settings-display-graphics 192 202 1500 772
+tap     @Set(20704)                      # Window animations off
+wait    800
+expect  target Set(20705)
+expect  log graphics: Window animations on the processor
+tap     @Set(20705)                      # and on again
+wait    800
+expect  target Set(20704)
+run     tap 1300 880 1300 260            # as far down as it goes
+wait    2500
+run     tap 1300 880 1300 260
+wait    2500
+screen  settings-display-graphics-more 192 202 1500 772
+tap     @Set(20713)                      # Web pages on (it starts off)
+wait    800
+expect  target Set(20712)
+expect  log graphics: Web pages on the chip
+tap     @Set(20712)                      # and off again
+wait    800
+expect  target Set(20713)
+tap     @WinClose
+waitfor view Home
+run     temp sim 40 40
+waitfor heat 40 0 6000
+tap     @Battery
+waitfor menu battery
+tap     @PanelItem(12)                   # Graphics Chip...
+waitfor view Settings
+expect  target Set(20704)
+tap     @WinClose
+waitfor view Home
+run     temp sim off

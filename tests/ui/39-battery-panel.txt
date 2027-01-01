@@ -1,0 +1,24 @@
+title   The battery panel: processor modes, Low Power Mode and the way to the settings
+run     temp sim 53 43
+waitfor heat 43 0 6000
+tap     @Battery
+waitfor menu battery
+tap     @PanelItem(2)
+waitfor log "temperature: Moderate mode"
+wait    3000
+run     temp
+expect  log "held at 1200 MHz"
+expect  menu battery
+expect  heat 43 0                        # slower because asked to: that isn't hot
+tap     @PanelItem(0)
+waitfor log "temperature: Performance mode"
+tap     @PanelItem(1)
+waitfor log "temperature: Balanced mode"
+tap     @PanelItem(10)
+run     idle
+expect  log "Low Power Mode on"
+tap     @PanelItem(10)
+wait    300
+tap     @PanelItem(11)
+waitfor view Settings
+run     temp sim off

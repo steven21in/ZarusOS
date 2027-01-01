@@ -1,0 +1,15 @@
+--- a/dlls/win32u/font.c	2026-12-21 11:57:01.759377753 +0000
++++ b/dlls/win32u/font.c	2026-12-21 11:57:01.761112224 +0000
+@@ -4858,6 +4858,12 @@
+         if (get_key_value( key, "LogPixels", &val )) dpi = val;
+         NtClose( key );
+     }
++    if (!dpi)  /* Zarus OS: no LogPixels set: the same screen-based DPI as sysparams.c,
++                * so the stock fonts (DEFAULT_GUI_FONT, menus, dialogs) match it */
++    {
++        extern UINT lz_default_dpi(void);
++        dpi = lz_default_dpi();
++    }
+     if (!dpi) dpi = 96;
+ 
+     font_gamma_ramp.gamma = gamma;

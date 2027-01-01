@@ -1,0 +1,14 @@
+target/
+/esp/
+apps/ctest/*.exe
+__pycache__/
+apps/dlltest/*.exe
+apps/dlltest/*.dll
+apps/dlltest/*.a
+apps/cxxtest/*.exe
+apps/sehtest/*.exe
+apps/sehtest/*.lib
+apps/sehtest/*.obj
+apps/gputest/*.exe
+apps/gputest/*.lib
+apps/gputest/*.obj

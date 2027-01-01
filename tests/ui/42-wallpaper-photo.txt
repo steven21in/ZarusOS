@@ -1,0 +1,40 @@
+title   Gallery: a photo becomes the wallpaper; windows and icons move over it without leaving traces
+run     cam demo 20
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 20 10000
+wait    3000
+tap     @Cam(201)
+waitfor target Cam(199)
+wait    1500
+screen  wallpaper-gallery 192 143 1536 831
+tap     @Cam(199)                        # Wallpaper
+waitfor log "wallpaper: Your photo" 60000
+tap     @WinClose
+waitfor view Home
+wait    6000                             # (the notification goes away)
+screen  wallpaper-from-gallery
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(14)                         # (it opens on the page used last)
+wait    800
+tap     @Set(20861)                      # the Wallpaper tab
+wait    5000                             # its small pictures
+run     multi 960 160 -> 1160 260
+wait    800
+run     multi 1160 260 -> 1060 210
+wait    1500
+screen  wallpaper-window-moved
+tap     @WinClose
+waitfor view Home
+run     multi 96 570 -> 700 520          # the Recycle Bin
+wait    1500
+screen  wallpaper-icon-moved
+run     multi 736 570 -> 96 570          # and back, for the tests after this one
+wait    1500
+run     wallpaper forget
+wait    1500
+tap     1200 500                         # (nothing selected any more)
+wait    800

@@ -1,0 +1,25 @@
+title   A finger resting on the screen edge, or a palm, is ignored; a swipe from the edge still counts
+run     touch inject down 9 5 600
+wait    100
+run     touch inject move 9 6 602
+wait    500
+run     touch inject move 9 6 603
+run     touch inject up 9
+run     touch inject down 9 5 600
+run     touch inject move 9 60 600
+run     touch inject move 9 200 600
+run     touch inject up 9
+wait    500
+run     touch
+expect  log edge grips dropped 1 let through 1
+expect  view Home
+run     touch inject down 8 900 600 12
+run     touch inject move 8 905 610 12
+run     touch inject up 8
+run     touch inject down 8 900 600 3
+run     touch inject move 8 900 700 3
+run     touch inject up 8
+wait    300
+run     touch
+expect  log palms dropped 1 (at size 8+)
+expect  log 3:1

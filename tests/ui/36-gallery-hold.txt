@@ -1,0 +1,45 @@
+title   Gallery: holding a photo starts selecting with it; a tap opens, a drag scrolls
+run     cam demo 36
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 36 10000
+wait    500
+# Held (the finger still down): selected at once, and the lift doesn't open it.
+run     hold 560 420 1500
+waitfor gallery.selected 1 5000
+expect  gallery.open null
+wait    300
+screen  gallery-held 192 143 1536 831
+# Another tap adds one, holding one that is selected keeps it.
+tap     @Cam(200)
+waitfor gallery.selected 2
+run     hold 560 420 1500
+wait    300
+expect  gallery.selected 2
+key     esc
+waitfor gallery.selected 0
+# A right click does the same.
+run     rclick 560 420
+waitfor gallery.selected 1 5000
+expect  gallery.open null
+key     esc
+waitfor gallery.selected 0
+# Held, then slid over others: those too, across a row.
+run     hold 560 420 1200 1050 420
+waitfor gallery.selected 3 5000
+wait    300
+screen  gallery-held-slide 192 143 1536 831
+key     esc
+waitfor gallery.selected 0
+# Scrolling with a slow finger selects nothing.
+run     tap 560 700 560 400 900
+wait    500
+expect  gallery.selected 0
+expect  gallery.open null
+tap     @Cam(212)
+waitfor gallery.open IMG_0024.PNG
+key     esc
+tap     @WinClose
+run     cam demo 0

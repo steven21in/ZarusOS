@@ -1,0 +1,38 @@
+# It counts from SHOT0001: scenarios that leave a screenshot behind need a later name (38-fn-keys).
+title   Screenshots still save when the drive's top folder has no free entry left (it grows, 16 at a time here)
+run     shot
+waitfor log "screenshot: SHOT0001" 20000
+run     shot
+waitfor log "screenshot: SHOT0002" 20000
+run     shot
+waitfor log "screenshot: SHOT0003" 20000
+run     shot
+waitfor log "screenshot: SHOT0004" 20000
+run     shot
+waitfor log "screenshot: SHOT0005" 20000
+run     shot
+waitfor log "screenshot: SHOT0006" 20000
+run     shot
+waitfor log "screenshot: SHOT0007" 20000
+run     shot
+waitfor log "screenshot: SHOT0008" 20000
+run     shot
+waitfor log "screenshot: SHOT0009" 20000
+run     shot
+waitfor log "screenshot: SHOT0010" 20000
+run     shot
+waitfor log "screenshot: SHOT0011" 20000
+run     shot
+waitfor log "screenshot: SHOT0012" 20000
+run     shot
+waitfor log "screenshot: SHOT0013" 20000
+run     shot
+waitfor log "screenshot: SHOT0014" 20000
+run     shot
+waitfor log "screenshot: SHOT0015" 20000
+run     shot
+waitfor log "screenshot: SHOT0016" 20000
+run     shot
+waitfor log "screenshot: SHOT0017" 20000
+run     shot
+waitfor log "screenshot: SHOT0018" 20000

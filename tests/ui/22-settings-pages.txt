@@ -1,0 +1,26 @@
+title   Every Settings page has the same icon menu (two columns, rows further apart than the touch panel steps), which stays put when switching
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(3)
+wait    600
+screen  settings-display
+tap     @Set(1)                          # Wi-Fi
+wait    600
+screen  settings-side-wifi 192 202 176 772
+tap     @Set(4)
+wait    600
+screen  settings-keyboard
+tap     @Set(0)                          # Account
+wait    600
+screen  settings-side-account 192 202 176 772
+tap     @Set(10)
+wait    600
+screen  settings-side-privacy 192 202 176 772
+tap     @Set(11)
+wait    600
+screen  settings-side-firewall 192 202 176 772
+tap     @Set(8)                          # About
+wait    600
+screen  settings-side-about 192 202 176 772
+tap     @WinClose
+waitfor view Home

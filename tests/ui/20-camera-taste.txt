@@ -1,0 +1,40 @@
+title   Camera learning (pretend camera): a slider moved by hand is learnt from two photos and used at the next visit; video too; Forget starts again
+run     cam learn forget
+run     cam learn on
+run     cam sim room
+run     open 1
+waitfor front Camera
+waitfor log "camera learning: settled" 40000
+# Brightness well up, by hand.
+tap     @Cam(76)
+wait    600
+tap     1640 647
+wait    800
+tap     @Cam(3)
+waitfor log "(white balance 0, enhance false); 1 photos" 30000
+expect  log "teaches Chosen"
+tap     @Cam(3)
+waitfor log "(white balance 0, enhance false); 2 photos" 30000
+tap     @WinClose
+wait    2500
+run     open 1
+waitfor front Camera
+waitfor log "from 2)" 40000
+run     cam learn
+# A short video.
+tap     @Cam(2)
+wait    500
+tap     @Cam(3)
+wait    4000
+tap     @Cam(3)
+waitfor log ".AVI teaches" 30000
+# Forget, from the Camera's Tools menu.
+tap     248 30
+wait    1200
+tap     @PanelItem(2)
+wait    1500
+tap     @PanelItem(1)
+wait    1500
+run     cam learn
+expect  log "smart tune on: 0 photos and videos"
+run     cam sim off

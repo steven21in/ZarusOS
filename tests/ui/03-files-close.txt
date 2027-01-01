@@ -1,0 +1,11 @@
+title   Files opens from the dock as a window and the red button quits it
+tap     @Dock:Files
+waitfor view Files
+expect  running Files
+expect  target WinClose
+expect  target WinMin
+expect  target WinZoom
+screen  files-window
+tap     @WinClose
+waitfor view Home
+expect  no running Files

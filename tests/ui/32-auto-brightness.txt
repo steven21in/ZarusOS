@@ -1,0 +1,25 @@
+title   Auto brightness follows the light evenly, and its slider in Control Centre moves along
+run     power backlight 50
+run     sensors light 120
+tap     @Panel
+wait    800
+tap     @PanelItem(3)
+waitfor log "control centre: button 3"
+waitfor log "auto brightness: 120 lux, 50% to 40%"
+wait    6000
+run     power backlight
+waitfor log "backlight 40%"
+run     sensors light 125                # hardly more light: the screen stays
+wait    2500
+run     power backlight
+waitfor log "backlight 40%"
+run     sensors light 3000
+wait    9000
+run     power backlight
+waitfor log "backlight 8"
+run     multi 1700 360 -> 1500 360       # by hand: Auto goes off, and stays off
+wait    2500
+run     power backlight
+waitfor log "backlight 26%"
+key     esc
+run     power backlight 0

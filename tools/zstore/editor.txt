@@ -1,0 +1,13 @@
+name Text Editor
+by Zarus OS
+line Notes, code and find in files
+about Tabs, colours for code, and search through whole folders.
+about Find and replace with plain text or patterns, and see the result before you replace. One undo takes all of it back, in every file.
+about Colours for Rust, Python, Java, Kotlin, C, C++, C#, JavaScript, Go and others. Two sides of a split window, columns of text, sorting and bookmarks.
+about Reads and writes UTF-8 and UTF-16 and keeps a file's line ends. On touch, the keyboard suggests and corrects words.
+system 0.7
+licence Apache 2.0
+code https://github.com/steven21in/zedit
+uses the files you open
+internet no
+news The first version in zStore

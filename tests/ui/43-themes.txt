@@ -1,0 +1,55 @@
+title   Themes: a ready-made one changes wallpaper, accent colour, font and icons at once; each can be changed alone
+run     wallpaper forget
+wait    1000
+run     settings themes
+waitfor view Settings
+waitfor target Set(20860)
+tap     @Set(20860)                      # (it opens on the tab used last)
+wait    5000                             # the fonts and the small pictures
+screen  themes-page
+tap     @Set(20874)                      # Meadow
+waitfor log "wallpaper: Meadow" 60000
+wait    2500
+screen  themes-meadow
+tap     @Set(20862)                      # Colours
+wait    800
+tap     @Set(20884)                      # Purple
+wait    1500
+screen  themes-colours
+tap     @Set(20863)                      # Font & Icons
+wait    1500
+screen  themes-fonts
+tap     @Set(20894)                      # Serif
+wait    1500
+tap     @Set(20905)                      # Mono
+wait    1500
+screen  themes-own-mix
+tap     @WinClose
+waitfor view Home
+wait    800
+run     menu applications
+wait    800
+screen  themes-menu
+run     menu close
+wait    500
+run     open 0
+waitfor view Terminal
+type    lock pin
+key     ret
+wait    1500
+type    1234
+key     ret
+wait    500
+run     lock
+waitfor view Lock
+wait    1500
+screen  themes-lock 1200 60 720 1140     # (not the clock)
+tap     @Digit(1)
+tap     @Digit(2)
+tap     @Digit(3)
+tap     @Digit(4)
+waitfor view Home
+run     lock clear
+run     wallpaper forget
+wait    1500
+screen  themes-off

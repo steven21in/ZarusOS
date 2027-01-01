@@ -1,0 +1,14 @@
+--- a/dlls/win32u/sysparams.c	2026-12-16 02:47:55.210660104 +0000
++++ b/dlls/win32u/sysparams.c	2026-12-16 02:47:55.256422989 +0000
+@@ -4719,6 +4719,11 @@
+             NtClose( hkey );
+         }
+     }
++    if (!system_dpi)  /* Zarus OS: no LogPixels set: pick from the screen size */
++    {
++        extern UINT lz_default_dpi(void);
++        system_dpi = lz_default_dpi();
++    }
+     if (!system_dpi) system_dpi = USER_DEFAULT_SCREEN_DPI;
+ 
+     /* FIXME: what do the DpiScalingVer flags mean? */

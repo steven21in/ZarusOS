@@ -1,0 +1,12 @@
+title   zStore: in the Applications folder, its window when nobody answers where its list is
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:zStore
+waitfor view Store
+waitfor store.page home
+waitfor store.checking 0 30000
+wait    600
+mask    1500 0 420 64                   # menu bar clock
+screen  zstore-no-list
+key     alt-f4
+waitfor view Home

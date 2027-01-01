@@ -1,0 +1,163 @@
+--- a/server/atom.c	2024-01-16 20:55:47.000000000 +0000
++++ b/server/atom.c	2026-12-15 17:43:21.768713667 +0000
+@@ -311,24 +311,51 @@
+     return table;
+ }
+ 
++/* Zarus OS: the global atom table lives in the kernel (NtAddAtom & co), so every
++ * program shares it as on Windows; winstation tables stay here. */
++struct lz_atom_info { unsigned short count, pinned, len; WCHAR name[MAX_ATOM_LEN + 1]; };
++
++static unsigned int lz_atom_info( atom_t atom, struct lz_atom_info *info )
++{
++    return NtQueryInformationAtom( atom, AtomBasicInformation, info, sizeof(*info), NULL );
++}
++
+ /* add an atom in the global table; used for window properties */
+ atom_t add_global_atom( struct winstation *winstation, const struct unicode_str *str )
+ {
+-    struct atom_table *table = get_global_table( winstation, 1 );
+-    if (!table) return 0;
+-    return add_atom( table, str );
++    ATOM atom = 0;
++    unsigned int status;
++
++    if (winstation)
++    {
++        struct atom_table *table = get_global_table( winstation, 1 );
++        if (!table) return 0;
++        return add_atom( table, str );
++    }
++    if (!str->len) { set_error( STATUS_OBJECT_NAME_INVALID ); return 0; }
++    if (str->len > MAX_ATOM_LEN * sizeof(WCHAR)) { set_error( STATUS_INVALID_PARAMETER ); return 0; }
++    if ((status = NtAddAtom( str->str, str->len, &atom ))) set_error( status );
++    return atom;
+ }
+ 
+ /* find an atom in the global table; used for window properties */
+ atom_t find_global_atom( struct winstation *winstation, const struct unicode_str *str )
+ {
+-    struct atom_table *table = get_global_table( winstation, 0 );
+-    struct atom_entry *entry;
++    ATOM atom = 0;
+ 
+-    if (!str->len || str->len > MAX_ATOM_LEN || !table) return 0;
+-    if ((entry = find_atom_entry( table, str, hash_strW( str->str, str->len, table->entries_count ))))
+-        return entry->atom;
+-    return 0;
++    if (winstation)
++    {
++        struct atom_table *table = get_global_table( winstation, 0 );
++        struct atom_entry *entry;
++
++        if (!str->len || str->len > MAX_ATOM_LEN || !table) return 0;
++        if ((entry = find_atom_entry( table, str, hash_strW( str->str, str->len, table->entries_count ))))
++            return entry->atom;
++        return 0;
++    }
++    if (!str->len || str->len > MAX_ATOM_LEN * sizeof(WCHAR)) return 0;
++    if (NtFindAtom( str->str, str->len, &atom )) return 0;
++    return atom;
+ }
+ 
+ /* increment the ref count of a global atom; used for window properties */
+@@ -336,14 +363,21 @@
+ {
+     if (atom >= MIN_STR_ATOM)
+     {
+-        struct atom_table *table = get_global_table( winstation, 0 );
+-        if (table)
++        if (winstation)
+         {
+-            struct atom_entry *entry = get_atom_entry( table, atom );
+-            if (entry) entry->count++;
++            struct atom_table *table = get_global_table( winstation, 0 );
++            struct atom_entry *entry;
++            if (!table) return 0;
++            if ((entry = get_atom_entry( table, atom ))) entry->count++;
+             return (entry != NULL);
+         }
+-        else return 0;
++        else
++        {
++            struct lz_atom_info info;
++            ATOM again;
++            if (lz_atom_info( atom, &info )) { set_error( STATUS_INVALID_HANDLE ); return 0; }
++            return !NtAddAtom( info.name, info.len, &again );
++        }
+     }
+     else return 1;
+ }
+@@ -353,8 +387,12 @@
+ {
+     if (atom >= MIN_STR_ATOM)
+     {
+-        struct atom_table *table = get_global_table( winstation, 0 );
+-        if (table) delete_atom( table, atom, 1 );
++        if (winstation)
++        {
++            struct atom_table *table = get_global_table( winstation, 0 );
++            if (table) delete_atom( table, atom, 1 );
++        }
++        else NtDeleteAtom( atom );
+     }
+ }
+ 
+@@ -362,44 +400,34 @@
+ DECL_HANDLER(add_atom)
+ {
+     struct unicode_str name = get_req_unicode_str();
+-    struct atom_table *table = get_global_table( NULL, 1 );
+-
+-    if (table) reply->atom = add_atom( table, &name );
++    reply->atom = add_global_atom( NULL, &name );
+ }
+ 
+ /* delete a global atom */
+ DECL_HANDLER(delete_atom)
+ {
+-    struct atom_table *table = get_global_table( NULL, 0 );
+-
+-    if (table) delete_atom( table, req->atom, 0 );
++    unsigned int status = NtDeleteAtom( req->atom );
++    if (status) set_error( status );
+ }
+ 
+ /* find a global atom */
+ DECL_HANDLER(find_atom)
+ {
+     struct unicode_str name = get_req_unicode_str();
+-    struct atom_table *table = get_global_table( NULL, 0 );
+-
+-    if (table) reply->atom = find_atom( table, &name );
++    ATOM atom = 0;
++    unsigned int status = NtFindAtom( name.str, name.len, &atom );
++    if (status) set_error( status );
++    reply->atom = atom;
+ }
+ 
+ /* get global atom name */
+ DECL_HANDLER(get_atom_information)
+ {
+-    struct atom_table *table = get_global_table( NULL, 0 );
++    struct lz_atom_info info;
+ 
+-    if (table)
+-    {
+-        struct atom_entry *entry;
+-
+-        if ((entry = get_atom_entry( table, req->atom )))
+-        {
+-            set_reply_data( entry->str, min( entry->len, get_reply_max_size() ));
+-            reply->count = entry->count;
+-            reply->pinned = entry->pinned;
+-            reply->total = entry->len;
+-        }
+-        else reply->count = -1;
+-    }
++    if (lz_atom_info( req->atom, &info )) { reply->count = -1; return; }
++    set_reply_data( info.name, min( info.len, get_reply_max_size() ));
++    reply->count = info.count;
++    reply->pinned = info.pinned;
++    reply->total = info.len;
+ }

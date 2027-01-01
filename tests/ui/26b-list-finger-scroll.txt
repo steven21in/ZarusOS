@@ -1,0 +1,11 @@
+title   Lists (Activity Monitor) scroll by finger frame by frame and stay responsive
+tap     @Dock:Activity
+waitfor view Activity
+wait    800
+run     multi 960 900 -> 960 500
+wait    300
+run     multi 960 500 -> 960 900
+wait    1200
+expect  view Activity
+tap     @WinClose
+waitfor view Home

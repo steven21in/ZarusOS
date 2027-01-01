@@ -1,0 +1,27 @@
+title   Face ID opens as a Settings page: camera guide on the left, four tabs on the right
+run     open 6
+waitfor front Settings
+expect  target Net(30)                   # Preview
+expect  target Net(13)                   # Diagnostics tab
+mask    1400 0 520 60
+screen  faceid-people
+tap     @Net(11)
+wait    600
+screen  faceid-security
+tap     @Net(42)                         # Strict
+wait    600
+screen  faceid-security-strict
+tap     @Net(41)                         # back to Balanced
+tap     @Net(12)
+wait    600
+screen  faceid-recognition
+tap     @Net(13)
+wait    600
+screen  faceid-diagnostics
+run     face demo data
+tap     @Net(11)
+wait    600
+screen  faceid-security-set-up
+run     face demo clear
+tap     @WinClose
+waitfor view Home

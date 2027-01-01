@@ -1,0 +1,71 @@
+title   Text Editor: colours, column selection, sort, bookmarks, brackets, Split View
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+wait    800
+type    b = f(2)
+key     ret
+type    a = f(10)
+key     ret
+type    a = f(9)
+waitfor edit.line 3
+# Saved as Python, it gets its colours.
+key     ctrl-s
+waitfor edit.sheet save
+key     ctrl-a
+type    uitest.py
+wait    500
+tap     @Edit:Yes
+waitfor edit.name uitest.py 15000
+waitfor edit.dirty 0 15000
+# The same letters into three lines at once: Alt+Shift+arrows, then typing.
+key     ctrl-home
+key     alt-shift-down
+key     alt-shift-down
+waitfor edit.block 3x0
+key     alt-shift-right
+waitfor edit.block 3x1
+type    xy
+waitfor edit.text "xy = f(9)"
+key     up
+waitfor edit.block none
+waitfor edit.text "xy = f(10)"
+key     ctrl-z
+waitfor edit.dirty 0
+# Sorted, numbers by their value.
+key     esc
+tap     @Menu(104)                       # Tools
+wait    1200
+tap     @PanelItem(0)                    # Sort Lines A to Z
+key     ctrl-home
+waitfor edit.text "a = f(9)"
+# Bookmarks.
+key     ctrl-f2
+waitfor edit.marks 1
+key     ctrl-end
+waitfor edit.line 3
+key     f2
+waitfor edit.line 1
+# The other bracket.
+key     end
+key     ctrl-m
+waitfor edit.column 6
+# Two sides of one text, each with its own caret.
+tap     @Edit:Do(Split)
+waitfor edit.split 1
+key     f6
+waitfor edit.right 1
+key     ctrl-end
+waitfor edit.line 3
+wait    5000                            # the notes go away
+mask    1500 0 420 64                   # menu bar clock
+mask    192 460 330 560                 # the files in Documents
+screen  editor-helpers
+key     f6
+waitfor edit.line 1
+tap     @Edit:Do(Split)
+waitfor edit.split 0
+key     ctrl-s
+waitfor edit.dirty 0 15000
+tap     @WinClose
+waitfor view Home

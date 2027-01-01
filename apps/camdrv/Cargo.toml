@@ -1,0 +1,23 @@
+[package]
+name = "camdrv"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only"
+description = "The camera driver of the Surface Go, a program of its own"
+
+[[bin]]
+name = "camdrv"
+path = "src/main.rs"
+test = false
+bench = false
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"

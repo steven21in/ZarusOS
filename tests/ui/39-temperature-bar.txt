@@ -1,0 +1,17 @@
+title   The menu bar shows the temperature next to the battery: orange when hot, red when it gets serious
+# No pictures: the clock's width and the notification dot move everything left of them.
+expect  heat null
+run     temp sim 53 43
+waitfor heat 43 0 6000
+hover   @Battery
+waitfor tip Battery and temperature
+tap     @Battery
+waitfor menu battery
+tap     @Battery
+waitfor menu null
+run     temp sim 70 49
+waitfor heat 49 1 6000
+run     temp sim 70 52
+waitfor heat 52 2 6000
+run     temp sim off
+waitfor heat null

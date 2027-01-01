@@ -1,0 +1,15 @@
+title   Window drag: the window follows the finger frame by frame and rests where it was let go
+tap     @Dock:Settings
+waitfor view Settings
+expect  frame.0 192
+expect  frame.1 143
+run     multi 960 160 -> 1160 260
+wait    1500
+expect  frame.0 392
+expect  frame.1 243
+run     desk smooth off
+run     multi 1160 260 -> 960 160
+wait    1500
+expect  frame.0 192
+expect  frame.1 143
+run     desk smooth on

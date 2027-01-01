@@ -1,0 +1,108 @@
+title   Text Editor: type, save, find and replace with a pattern, undo in one step, open from Files
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+wait    800
+type    log 2026-12-24 wifi
+key     ret
+type    log 2025-01-02 camera
+key     ret
+waitfor edit.line 3
+expect  edit.dirty 1
+key     f3                              # (nothing to find yet: it only opens the find bar)
+key     esc
+# Find and replace: groups in the pattern, used in the replacement.
+key     ctrl-h
+waitfor edit.find 1
+tap     @Edit:Regex
+type    (\d+)-(\d\d)-(\d\d)
+waitfor edit.tally "1 of 2"
+key     tab
+type    $3/$2/$1
+wait    600
+mask    1500 0 420 64                   # menu bar clock
+screen  editor-replace
+tap     @Edit:ReplaceAll
+wait    400
+tap     @Edit:Regex                     # (kept for the next start: off again for later tests)
+wait    300
+key     esc
+waitfor edit.find 0
+key     ctrl-home
+waitfor edit.text "log 24/12/2026 wifi"
+key     down
+waitfor edit.text "log 02/01/2025 camera"
+# One undo takes all of it back.
+key     ctrl-z
+key     ctrl-home
+waitfor edit.text "log 2026-12-24 wifi"
+key     ctrl-y
+key     ctrl-home
+waitfor edit.text "log 24/12/2026 wifi"
+# Windows' typing keys, and the clipboard.
+key     ctrl-shift-right
+key     ctrl-x
+waitfor edit.text "24/12/2026 wifi"
+key     end
+key     ctrl-v
+waitfor edit.text "24/12/2026 wifilog "
+key     shift-home
+waitfor edit.selected 1
+key     home
+# Save As: into Documents, made if it isn't there.
+key     ctrl-s
+waitfor edit.sheet save
+type    uitest-editor
+wait    500
+tap     @Edit:Yes
+waitfor edit.dirty 0 15000
+expect  edit.sheet none
+expect  edit.name uitest-editor.txt
+wait    5000                            # the note about saving goes away
+# Closed with work that isn't saved, it asks.
+type    x
+waitfor edit.dirty 1
+tap     @WinClose
+waitfor edit.sheet unsaved
+screen  editor-unsaved
+tap     @Edit:Cancel
+waitfor edit.sheet none
+key     ctrl-z
+waitfor edit.dirty 0
+tap     @WinClose
+waitfor view Home
+wait    800
+# Opened from Files.
+tap     @Dock:Files
+waitfor view Files
+tap     @Exp(1200)                      # the drive
+wait    800
+tap     @Exp(1450)                      # the path bar
+key     end
+type    /Documents
+key     ret
+waitfor files.typing 0
+wait    2500                            # (the folder gets read)
+key     down
+waitfor files.selected 1
+key     ret
+waitfor view Editor 20000
+waitfor edit.name uitest-editor.txt 20000
+expect  edit.text "24/12/2026 wifilog "
+# Its Open window lists it among the latest.
+key     ctrl-o
+waitfor edit.sheet open
+waitfor target Edit:Row(0)
+key     esc
+waitfor edit.sheet none
+# Fingers bring the on-screen keys where there is no keyboard.
+run     uitest reset
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+run     tap 900 500
+waitfor edit.keys 1
+wait    700
+screen  editor-keys
+tap     @WinClose
+waitfor view Home

@@ -1,0 +1,23 @@
+[package]
+name = "msvcrt"
+version = "0.1.0"
+edition = "2024"
+description = "Zarus OS's own msvcrt.dll: the C runtime for Windows programs, written from scratch in Rust"
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"
+
+[dependencies]
+libm = "0.2"

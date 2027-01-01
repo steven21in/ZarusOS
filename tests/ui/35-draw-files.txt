@@ -1,0 +1,50 @@
+title   Draw: a Photoshop file saved with its layers, opened again and saved over
+tap     @Dock:Draw
+waitfor view Draw
+waitfor target Draw:Tab(1)
+wait    1500
+tap     @Draw:Swatch(4)
+wait    300
+run     tap 500 400 1000 500
+wait    400
+tap     @Draw:Tab(1)
+waitfor target Draw:Layers
+tap     @Draw:Do(AddLayer)
+waitfor draw.layers 3
+tap     @Draw:Tab(0)
+waitfor target Draw:Swatch(9)
+tap     @Draw:Swatch(9)
+wait    300
+run     tap 850 300 700 650
+wait    400
+key     ctrl-s
+waitfor draw.sheet save
+tap     @Draw:SavePhotoshop
+waitfor draw.dirty 0 20000
+tap     @Draw:New
+waitfor target Draw:Row(1)
+tap     @Draw:Row(1)
+waitfor draw.layers 2
+tap     @Draw:Open
+waitfor target Draw:Row(0)
+tap     @Draw:Row(0)
+wait    2500
+# (Its small picture comes from inside the file.)
+tap     @Draw:OpenChosen
+waitfor draw.layers 3 20000
+expect  draw.dirty 0
+tap     @Draw:Tab(1)
+waitfor target Draw:Layers
+wait    5000                            # the note about opening goes away
+mask    1500 0 420 64                   # menu bar clock
+mask    530 210 420 60                  # the file's name: other tests may leave one like it
+screen  draw-photoshop-file
+# Saved again it goes into the same file, without asking.
+tap     @Draw:Do(AddLayer)
+waitfor draw.layers 4
+key     ctrl-s
+waitfor draw.dirty 0 20000
+expect  draw.sheet none
+tap     @WinClose
+waitfor view Home
+wait    800

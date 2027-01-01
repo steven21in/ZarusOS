@@ -1,0 +1,47 @@
+title   Profile photo and failed sign-in photos: photo on the lock screen, card after unlock, viewer, settings
+run     open 0
+waitfor view Terminal
+type    lock pin
+key     ret
+wait    500
+type    1234
+key     ret
+wait    500
+run     photos clear
+run     photos opts on tries 2 keep 7 front
+run     photos profile 0
+run     photos demo
+run     photos demo pin
+wait    800
+run     lock
+waitfor view Lock
+wait    1500
+mask    0 0 1920 60
+mask    150 320 820 280
+screen  photo-lock
+tap     @Digit(1)
+tap     @Digit(2)
+tap     @Digit(3)
+tap     @Digit(4)
+waitfor view Home
+wait    1500
+expect  target PanelItem(0)              # See Photos
+screen  signin-card
+tap     @PanelItem(0)
+waitfor view Settings
+wait    1500
+screen  signin-viewer
+tap     @Set(240)
+wait    800
+screen  signin-settings
+tap     @Set(200)                        # Edit: the person sheet with the photo buttons
+wait    800
+expect  target Set(353)                  # Take Photo
+tap     @Set(384)                        # the 2 key: names may hold digits
+wait    500
+screen  edit-person-photo
+tap     @Set(332)                        # Cancel
+wait    500
+run     photos clear
+run     photos noprofile 0
+run     lock clear

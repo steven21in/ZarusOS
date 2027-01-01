@@ -1,0 +1,11 @@
+title   A maximised window keeps its title bar; the green button there gives the window back
+tap     @Dock:Files
+waitfor view Files
+tap     @WinZoom
+wait    1000
+expect  full false
+expect  target WinZoom
+tap     @WinZoom
+wait    1000
+expect  full false
+expect  target Home                    # GO! in the menu bar

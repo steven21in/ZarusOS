@@ -1,0 +1,53 @@
+title   Wallpaper: pick a picture, a plain colour and a photo; the desktop, windows and lock screen show it
+run     wallpaper forget
+wait    1500
+rclick  960 600                          # the desktop's own menu
+wait    600
+screen  wallpaper-menu
+tap     @PanelItem(3)
+waitfor view Settings
+wait    2500
+screen  wallpaper-page
+tap     @Set(20802)                      # Aurora
+waitfor log "wallpaper: Aurora" 60000
+wait    2500
+screen  wallpaper-aurora-page
+tap     @WinClose
+waitfor view Home
+wait    800
+screen  wallpaper-aurora
+run     open 0
+waitfor view Terminal
+type    lock pin
+key     ret
+wait    1500
+type    1234
+key     ret
+wait    500
+run     lock
+waitfor view Lock
+wait    1500
+screen  wallpaper-lock 1200 60 720 1140
+tap     @Digit(1)
+tap     @Digit(2)
+tap     @Digit(3)
+tap     @Digit(4)
+waitfor view Home
+run     lock clear
+run     wallpaper silver
+wait    2500
+screen  wallpaper-silver
+run     wallpaper demo
+waitfor log "wallpaper: Your photo" 60000
+wait    3000
+screen  wallpaper-photo
+run     settings wallpaper
+waitfor view Settings
+wait    3000
+tap     @Set(20852)                      # all of the photo shows
+wait    6000
+screen  wallpaper-photo-fit
+tap     @WinClose
+waitfor view Home
+run     wallpaper forget
+wait    1500

@@ -1,0 +1,16 @@
+title   Temperature: when hot the processor is held back, and gets its speed back when cool
+run     temp sim 90
+waitfor log "held at 1500 MHz" 9000
+run     temp sim 60
+waitfor log "highest 90), case unknown, heading for 0, full speed" 60000   # (the command itself says "after it)")
+run     temp sim off
+run     temp sim 60 52                   # the case alone is hot
+waitfor log "), case 52 C, heading for 52, held at 1500 MHz" 9000
+run     temp sim off
+run     temp sim 60 43
+run     temp sim outside                 # the Surface's controller slows it down
+waitfor log "something outside the processor slows it down" 9000
+waitfor heat 43 1 6000
+waitfor log ", SLOWED FROM OUTSIDE" 9000
+run     temp sim off
+waitfor log "no longer slowed from outside" 20000

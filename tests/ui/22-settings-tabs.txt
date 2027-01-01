@@ -1,0 +1,25 @@
+title   The detailed Settings pages: tabs, cards and lists, and the Add Rule sheet's own buttons (its background used to take every tap)
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(12)                         # Apps
+wait    600
+tap     @Set(20001)                      # Permissions
+wait    600
+screen  settings-apps-permissions 192 202 1500 772
+tap     @Set(20003)                      # Manage
+wait    600
+expect  target Set(1000)
+tap     @Set(11)                         # Firewall
+wait    600
+tap     @Set(20002)                      # Rules
+wait    600
+tap     @Set(630)                        # Add rule
+wait    1000
+expect  target Set(761)
+tap     @Set(761)                        # Cancel
+wait    1000
+expect  no target Set(761)
+tap     @Set(20000)                      # back to Overview
+wait    600
+tap     @WinClose
+waitfor view Home

@@ -1,0 +1,18 @@
+# Builds the kernel for every pull request, on GitHub's own machines and with read-only rights.
+# Never use a self-hosted runner in a public repository: pull requests run anyone's code.
+name: Build
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cargo build --release

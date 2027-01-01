@@ -1,0 +1,12 @@
+name Music and Video
+by Zarus OS
+line Songs, albums and internet radio
+about Your music by song, album, artist and folder, with covers, playlists, favourites and a queue.
+about Plays MP3, FLAC, ALAC, Ogg Vorbis and WAV files, and internet radio stations that send MP3.
+about AAC songs and H.264 videos (most MP4 files) can't be played yet. The Video window plays AVI and MOV files with JPEG pictures.
+system 0.7
+licence Apache 2.0
+code https://github.com/steven21in/zmedia
+uses your music and video files
+internet for radio stations
+news The first version in zStore

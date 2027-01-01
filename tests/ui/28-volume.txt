@@ -1,0 +1,35 @@
+title   Volume: the pill from the buttons, Control Centre's slider and the Sound page all show the same value
+run     sound volume 50
+run     uitest hold                      # or the pill is gone before its picture
+run     sound up
+waitfor menu level
+screen  volume-pill 0 60 640 120
+run     uitest go
+waitfor menu null
+run     uitest hold
+run     sound toggle
+waitfor menu level
+screen  volume-pill-muted 0 60 640 120
+run     uitest go
+run     sound toggle
+waitfor menu null
+key     meta_l-a                         # Control Centre
+wait    600
+screen  control-centre 1200 60 720 680
+key     meta_l-a
+wait    600
+run     sound volume 25                  # the filled part ends inside the label: all of it readable
+key     meta_l-a
+wait    600
+screen  volume-label 1440 420 440 100
+key     meta_l-a
+wait    600
+run     sound volume 50
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(13)
+wait    600
+screen  settings-sound
+tap     @WinClose
+waitfor view Home
+run     sound volume 50

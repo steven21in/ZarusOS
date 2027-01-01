@@ -1,0 +1,28 @@
+title   Settings > Privacy: turning off the camera for Face ID asks first; the cards stay on the app picked
+run     privacy set Face ID camera always
+run     privacy set Camera camera always
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(10)
+wait    800
+mask    1400 0 520 60
+# When and how often the camera was used depends on the tests before this one.
+mask    476 450 260 38
+mask    476 526 260 38
+mask    896 546 300 40
+mask    880 600 820 360
+screen  privacy-rows
+mask    none
+mask    1400 0 520 60
+mask    476 450 260 38
+mask    476 526 260 38
+tap     @Set(20101)                      # Face ID in the app list
+wait    800
+tap     @Set(20402)                      # its camera: Denied
+wait    800
+screen  privacy-confirm
+key     esc
+wait    600
+screen  privacy-still-always
+tap     @WinClose
+waitfor view Home

@@ -1,0 +1,25 @@
+title   Lock screen when Face ID may not use the camera (Settings > Privacy): it says so and points to the PIN
+run     open 0
+waitfor view Terminal
+type    lock pin
+key     ret
+wait    500
+type    1234
+key     ret
+wait    500
+run     face demo data
+run     privacy set Face ID camera denied
+run     lock
+waitfor view Lock
+wait    4000
+mask    0 0 1920 60
+mask    150 320 820 280
+screen  lock-faceid-camera-off
+tap     @Digit(1)
+tap     @Digit(2)
+tap     @Digit(3)
+tap     @Digit(4)
+waitfor view Home
+run     privacy set Face ID camera always
+run     face demo clear
+run     lock clear

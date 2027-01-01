@@ -1,0 +1,8 @@
+LIBRARY ntdll.dll
+EXPORTS
+__wine_dbg_get_channel_flags
+__wine_dbg_header
+__wine_dbg_output
+__wine_dbg_strdup
+RtlUnicodeToUTF8N
+RtlUpcaseUnicodeChar

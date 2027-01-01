@@ -1,0 +1,8 @@
+title   Minimise keeps the app running in the dock; tapping its icon brings it back
+tap     @Dock:Settings
+waitfor view Settings
+tap     @WinMin
+waitfor view Home
+expect  running Settings
+tap     @Dock:Settings
+waitfor view Settings

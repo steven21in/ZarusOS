@@ -1,0 +1,65 @@
+title   Memory and battery: an idle app is closed when memory runs low and comes back as it was, unsaved work stays, the processor rests until the first key
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.tabs 1 20000
+wait    800
+type    first
+key     ret
+type    second
+key     ret
+type    third
+waitfor edit.line 3
+key     ctrl-s
+waitfor edit.sheet save
+key     ctrl-a
+type    uitest-memory
+wait    500
+tap     @Edit:Yes
+waitfor edit.name uitest-memory.txt 15000
+waitfor edit.dirty 0 15000
+key     up
+waitfor edit.line 2
+# On screen it stays.
+run     mem close
+waitfor log "no app can be closed"
+# Behind another app it goes; its dot in the dock stays. (One without a program of its own.)
+tap     @Dock:Activity
+waitfor view Activity
+wait    800
+run     mem apps
+waitfor log "can be closed"
+run     mem close
+waitfor log "closed Text Editor for its"
+run     mem apps
+waitfor log "no app with a program of its own is open"
+expect  running "Text Editor"
+# Opened again it has the same file, at the same line.
+tap     "@Dock:Text Editor"
+waitfor view Editor
+waitfor edit.name uitest-memory.txt 20000
+waitfor edit.line 2
+expect  edit.text second
+expect  edit.dirty 0
+# With unsaved work it is never closed.
+type    x
+waitfor edit.dirty 1
+tap     @Dock:Activity
+waitfor view Activity
+wait    800
+run     mem apps
+waitfor log "has unsaved work"
+run     mem close
+wait    1500
+tap     "@Dock:Text Editor"
+waitfor view Editor
+expect  edit.dirty 1
+expect  edit.name uitest-memory.txt
+# Left alone the processors rest; the first key ends that, and arrives.
+waitfor quiet true 400000                # (a slow PC still draws the dock's icons for later)
+key     ctrl-z
+waitfor edit.dirty 0
+expect  edit.text second
+tap     @WinClose
+waitfor view Activity
+tap     @WinClose
+waitfor view Home

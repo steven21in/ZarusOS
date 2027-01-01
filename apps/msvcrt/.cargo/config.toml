@@ -1,0 +1,17 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=lld-link", "-C", "link-arg=/NOENTRY", "-C", "link-arg=/NODEFAULTLIB",
+  # printf-style functions are written in assembly (varargs), so export them by hand
+  "-C", "link-arg=/EXPORT:printf", "-C", "link-arg=/EXPORT:fprintf", "-C", "link-arg=/EXPORT:sprintf",
+  "-C", "link-arg=/EXPORT:snprintf", "-C", "link-arg=/EXPORT:_snprintf",
+  "-C", "link-arg=/EXPORT:fwprintf", "-C", "link-arg=/EXPORT:wprintf",
+  # setjmp/longjmp are assembly too
+  "-C", "link-arg=/EXPORT:__intrinsic_setjmpex", "-C", "link-arg=/EXPORT:__intrinsic_setjmp",
+  "-C", "link-arg=/EXPORT:_setjmp", "-C", "link-arg=/EXPORT:_setjmpex", "-C", "link-arg=/EXPORT:setjmp",
+  "-C", "link-arg=/EXPORT:longjmp",
+  # exception handling (src/seh.rs)
+  "-C", "link-arg=/EXPORT:RtlCaptureContext", "-C", "link-arg=/EXPORT:RtlRestoreContext",
+  "-C", "link-arg=/EXPORT:KiUserExceptionDispatcher"]

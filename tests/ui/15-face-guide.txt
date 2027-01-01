@@ -1,0 +1,14 @@
+title   Face ID guide: hints and arrows for a face off to the side, green with ticks when in place
+run     open 6
+waitfor front Settings
+tap     @Net(13)                         # Diagnostics
+wait    600
+run     face demo 1
+wait    400
+screen  faceid-guide-off
+run     face demo 2
+wait    1500
+screen  faceid-guide-setup
+run     face demo 0
+tap     @WinClose
+waitfor view Home

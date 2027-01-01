@@ -1,0 +1,90 @@
+title   Draw: gradient, shapes, text on a picture, brush settings and palettes
+tap     @Dock:Draw
+waitfor view Draw
+waitfor target Draw:Tab(1)
+wait    1500
+# A gradient from the colour in use to a swatch.
+tap     @Draw:Tool(Gradient)
+waitfor draw.tool Gradient
+tap     @Draw:FadeEnd(1)
+wait    300
+tap     @Draw:Swatch(6)
+wait    300
+run     tap 500 300 1000 800
+wait    1200
+screen  draw-gradient
+# A filled star with equal sides.
+tap     @Draw:Tool(Shape)
+waitfor draw.tool Shape
+tap     @Draw:Form(6)
+wait    300
+tap     @Draw:Filled(true)
+wait    300
+tap     @Draw:Equal
+wait    300
+tap     @Draw:Swatch(4)
+wait    300
+run     tap 900 300 1050 480
+wait    800
+# Text: with the keyboard on the screen, then with a real one.
+tap     @Draw:Tool(Text)
+waitfor draw.tool Text
+run     tap 500 400
+waitfor draw.typing 1
+waitfor target Draw:Key(104)
+tap     @Draw:Key(104)
+wait    300
+tap     @Draw:Key(105)
+wait    300
+waitfor draw.text Hi
+tap     @Draw:Face(3)
+wait    300
+tap     @Draw:Swatch(1)
+wait    800
+screen  draw-typing
+key     backspace
+waitfor draw.text H
+key     o
+waitfor draw.text Ho
+key     left
+key     delete
+waitfor draw.text H
+key     esc
+waitfor draw.typing 0
+waitfor draw.layers 3
+# Tapped again, the text can be changed again.
+run     tap 512 400
+waitfor draw.text H
+key     esc
+waitfor draw.typing 0
+# A brush's settings, and the palettes.
+tap     @Draw:Brush(1)
+wait    300
+tap     @Draw:BrushEdit
+waitfor draw.sheet brush
+wait    600
+screen  draw-brush-settings
+tap     @Draw:Close
+waitfor draw.sheet none
+tap     @Draw:Palettes
+waitfor draw.sheet palettes
+wait    600
+screen  draw-palettes
+tap     @Draw:Palette(1)
+waitfor draw.palette 1
+tap     @WinClose
+waitfor target Draw:SheetDrop
+tap     @Draw:SheetDrop
+waitfor view Home
+wait    800
+# The next time Draw opens, the palette is still the one chosen.
+tap     @Dock:Draw
+waitfor view Draw
+waitfor draw.palette 1
+tap     @Draw:Palettes
+waitfor draw.sheet palettes
+tap     @Draw:Palette(0)
+waitfor draw.palette 0
+tap     @WinClose
+waitfor view Home
+wait    800

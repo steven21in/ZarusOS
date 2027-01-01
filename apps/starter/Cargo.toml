@@ -1,0 +1,25 @@
+[package]
+name = "starter"
+version = "0.1.0"
+edition = "2024"
+description = "Starts Zarus OS: picks one of its two kernels, and goes back to the old one if a new one doesn't start"
+
+[[bin]]
+name = "starter"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+uefi = { version = "0.41.0", default-features = false }
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"

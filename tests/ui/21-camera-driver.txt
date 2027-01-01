@@ -1,0 +1,27 @@
+title   The cameras' driver, a program of its own (it makes the pictures up: the emulator has no camera): front, back, infrared, one after the other
+run     cam learn off
+run     cam sim driver
+run     cam
+expect  log "camera driver CAMDRV.EXE: there"
+run     cam ir shot
+expect  log "pretend camera (version"
+expect  log ", frame 399360 bytes"
+run     cam rear
+expect  log " frames in 3 s, mean"
+run     cam live 2
+expect  log " frames shown in 2 s"
+run     open 1
+waitfor front Camera
+waitfor log "camera: first picture shown" 20000
+tap     @Cam(12)
+waitfor log "camera: back live view started" 20000
+waitfor log "focus: lens at" 40000
+tap     @Cam(11)
+waitfor log "IR camera on, its light at 4" 20000
+tap     @Cam(10)
+waitfor log "camera: front live view started" 20000
+expect  target Cam(3)
+run     cam sim off
+run     privacy forget Terminal          # (or it stays in the list of 24-privacy-confirm)
+expect  log " entries of Terminal forgotten"
+run     cam learn on

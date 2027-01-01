@@ -1,0 +1,41 @@
+title   Night light, date format, lock screen look and app shortcuts in Settings: each choice sticks and can be undone
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(3)                          # Display
+wait    500
+tap     @Set(20003)                      # Night light
+wait    500
+screen  settings-night-light 192 202 1500 772
+tap     @Set(20551)                      # on (the switch now offers off)
+wait    500
+expect  target Set(20550)
+tap     @Set(20550)
+wait    500
+tap     @Set(7)                          # Lock Screen
+wait    500
+tap     @Set(20003)                      # Look
+wait    500
+screen  settings-lock-look 192 202 1500 772
+tap     @Set(20530)                      # no battery while locked
+wait    500
+expect  target Set(20531)
+tap     @Set(20531)
+wait    500
+tap     @Set(20600)                      # write a message, but cancel
+wait    800
+expect  target Set(901)
+tap     @Set(901)
+wait    800
+expect  no target Set(901)
+tap     @Set(12)                         # Apps: Activity is the first
+wait    600
+tap     @Set(20000)                      # Details
+wait    500
+tap     @Set(20630)                      # out of the dock
+wait    1200
+expect  no target Dock:Activity
+tap     @Set(20630)                      # and back
+wait    1200
+expect  target Dock:Activity
+tap     @WinClose
+waitfor view Home

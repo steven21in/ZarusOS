@@ -1,0 +1,10 @@
+# 105 is just under the title row: the Surface's panel reports heights near the top in
+# coarse steps, so a finger on Delete can read there.
+title   Screenshot editor: Delete takes a finger that reads just below it, and deletes the file
+run     shot
+waitfor log "screenshot: SHOT" 20000
+run     shotedit
+wait    1500
+tap     1860 105
+waitfor log ".PNG deleted" 10000
+expect  view Home

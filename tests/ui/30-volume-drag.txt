@@ -1,0 +1,88 @@
+# What a real finger does: it drifts, and lands a little beside the slider.
+title   Volume sliders follow the finger on the pill, in Control Centre and on the Sound page
+run     sound volume 40
+run     uitest hold
+run     sound up
+waitfor menu level
+run     multi 300 107 -> 500 140         # the pill, drifting off it
+run     sound
+waitfor log "volume 81,"
+run     multi 480 190 -> 300 190         # landing just below it
+expect  menu level
+run     sound
+waitfor log "volume 27,"
+run     uitest go
+waitfor menu null
+tap     @Panel                           # Control Centre: the bar is drawn again after it
+wait    800
+expect  target CcSlider
+expect  target Level(0)
+run     multi 1500 470 -> 1700 500
+waitfor log "volume slider, finger from (1500, 470)"
+run     sound
+waitfor log "volume 69,"
+run     power backlight 40
+run     multi 1500 360 -> 1800 400       # brightness, drifting down
+waitfor log "brightness slider, finger from (1500, 360)"
+run     power backlight
+waitfor log "backlight 91%"
+run     sound volume 40
+run     multi 1500 356 -> 1550 480       # the panel first said a height one row off
+waitfor log "volume slider, finger from (1500, 356)"
+run     power backlight                  # brightness is left alone
+waitfor log "backlight 91%"
+run     sound
+waitfor log "volume 37,"
+run     multi 1540 240 -> 1700 360       # landed on Lock, really on brightness
+waitfor log "brightness slider, finger from (1540, 240)"
+run     sound volume 40
+run     multi 1500 412 -> 1600 420       # landing between the two: one of them
+waitfor log "slider, finger from (1500, 412)"
+expect  target Level(0)
+tap     @PanelItem(3)                 # Auto brightness on, off, then each slider again
+wait    600
+tap     @PanelItem(3)
+wait    600
+run     multi 1500 360 -> 1700 360
+waitfor log "brightness slider, finger from (1500, 360) to (1700, 360)"
+run     multi 1700 470 -> 1500 470
+waitfor log "volume slider, finger from (1700, 470)"
+run     sound
+waitfor log "volume 26,"
+run     power backlight 40                # the height is put right late, in mid-slide
+run     sound volume 40
+run     multi 1500 360 -> 1540 360 -> 1560 484 -> 1700 484
+waitfor log "volume slider, finger from (1500, 360) to (1700, 484)"
+run     power backlight
+waitfor log "backlight 40%"
+run     sound
+waitfor log "volume 69,"
+run     power backlight 40                # landed without a known height, as on the Surface
+run     sound volume 40
+run     multi blind 1569 450 -> 1600 450 -> 1605 400 -> 1700 360
+waitfor log "brightness slider, finger from (1569, 450) to (1700, 360)"
+run     sound
+waitfor log "volume 40,"
+key     esc                              # closed and open again: the other way round
+wait    600
+tap     @Panel
+wait    800
+run     sound volume 40
+run     multi 1669 491 -> 1640 491 -> 1600 400 -> 1509 400
+waitfor log "brightness slider, finger from (1669, 491) to (1509, 400)"
+run     sound
+waitfor log "volume 40,"
+key     esc
+wait    600
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(13)
+wait    600
+run     sound volume 40
+run     multi 1100 439 -> 1500 500       # the page would scroll at this much drift
+run     sound
+waitfor log "volume 79,"
+tap     @WinClose
+waitfor view Home
+run     sound volume 50
+run     power backlight 0                 # (other tests' pictures show the brightness)

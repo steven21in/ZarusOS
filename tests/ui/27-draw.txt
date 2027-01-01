@@ -1,0 +1,68 @@
+title   Draw: paint, undo, erase, hide a layer, save as PNG, open it again, unsaved changes, full screen
+tap     @Dock:Draw
+waitfor view Draw
+waitfor target Draw:Undo
+wait    1500
+screen  draw-open
+tap     @Draw:Swatch(4)
+wait    300
+run     tap 600 780 1100 480
+wait    400
+tap     @Draw:Brush(2)
+wait    300
+run     tap 600 480 1100 780
+wait    400
+tap     @Draw:Undo
+wait    300
+tap     @Draw:Redo
+wait    300
+tap     @Draw:Tool(Eraser)
+wait    300
+run     tap 850 420 850 840
+wait    800
+screen  draw-painted
+expect  draw.dirty 1
+key     ctrl-s
+waitfor draw.sheet save
+tap     @Draw:SavePicture
+waitfor draw.dirty 0 20000
+wait    4000                            # the "Saved" note goes away
+tap     @Draw:New
+wait    400
+screen  draw-new
+tap     @Draw:Row(1)
+wait    800
+tap     @Draw:Open
+wait    1200
+expect  target Draw:Row(0)
+tap     @Draw:Row(0)
+wait    400
+tap     @Draw:OpenChosen
+wait    2500
+tap     @Draw:Tab(1)
+wait    400
+tap     @Draw:Eye(1)
+wait    400
+tap     @Draw:Eye(1)
+wait    800
+screen  draw-reopened
+tap     @Draw:Tool(Brush)
+run     tap 600 600 1100 600
+wait    400
+tap     @WinClose
+waitfor target Draw:SheetSave
+wait    400
+screen  draw-unsaved
+tap     @Draw:Close
+wait    400
+tap     @WinZoom
+wait    2000
+screen  draw-full
+key     ctrl-z
+wait    400
+key     alt-f4
+waitfor target Draw:SheetDrop
+tap     @Draw:SheetDrop
+waitfor view Home
+wait    800
+expect  no target Draw:Undo

@@ -1,0 +1,190 @@
+Zarus OS
+========
+
+Copyright 2026 The Zarus OS authors. Licensed under the Apache License, Version 2.0
+(LICENSE), except for the parts named here, which keep their own licences.
+
+Chip firmware in firmware/, unchanged from linux-firmware, may be passed on in binary form
+under the licence beside each: Qualcomm Atheros (Wi-Fi and Bluetooth), Copyright (c)
+2015-2017 Qualcomm Atheros, Inc.; Intel (display power), Copyright (c) 2015 Intel Corporation.
+
+apps/winegui builds Wine 9.0's win32u (https://www.winehq.org) as win32u.dll, with our changes
+in apps/winegui/patches. Wine, those changes and apps/winegui/glue and server are under the GNU
+Lesser General Public License 2.1 or later: apps/winegui/COPYING.LIB. The DLL contains FreeType:
+portions of this software are copyright (C) The FreeType Project (www.freetype.org). All
+rights reserved.
+
+assets/cacerts.pem is Mozilla's list of certificate authorities, Mozilla Public License 2.0.
+
+Parts of the touch input code (src/gesture.rs) and the animation springs
+(src/spring.rs) re-implement ideas and constants from the Android Open Source Project:
+
+  frameworks/base/core/java/android/view/ViewConfiguration.java
+  frameworks/native/libs/input/VelocityTracker.cpp
+  androidx dynamicanimation: SpringForce.java
+
+Copyright (C) The Android Open Source Project
+Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+The GPU driver (src/gpu.rs) follows Intel's public Programmer's Reference Manuals and
+uses the Linux i915 driver as a reference. Its blitter context register list
+(GEN9_XCS_REGS) follows i915's gen9_xcs_offsets (drivers/gpu/drm/i915/gt/intel_lrc.c):
+
+Copyright (C) 2014 Intel Corporation
+Permission is hereby granted, free of charge, to any person obtaining a copy of this
+software and associated documentation files (the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following
+conditions: The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+The render engine's compute path (src/gpu_render.rs) and the GPU instruction assembler
+(src/gpu_eu.rs) follow Mesa (https://mesa3d.org): instruction bit layout from
+src/intel/compiler/gen/pre_xe.json, command layouts from src/intel/genxml, the compute
+command order from src/intel/executor; gpu_eu.rs tests compare against encodings from
+src/intel/compiler/gen/tests. Mesa is MIT-licensed:
+
+Copyright (C) Intel Corporation and the Mesa contributors
+Permission is hereby granted, free of charge, to any person obtaining a copy of this
+software and associated documentation files (the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following
+conditions: The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+Face ID (src/face.rs, apps/faceid) runs two networks from the OpenCV Zoo
+(https://github.com/opencv/opencv_zoo). They are not in this repository:
+`python tools/zarus.py models` downloads them (SHA-256 checked), converts them with
+tools/nnconv.py and puts them in \ZARUS\MODELS\ with their licence texts.
+
+  YuNet face detection (face_detection_yunet_2023mar)
+  Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>. MIT License.
+
+  SFace face recognition (face_recognition_sface_2021dec, https://github.com/zhongyy/SFace)
+  Licensed under the Apache License, Version 2.0:
+  https://www.apache.org/licenses/LICENSE-2.0
+
+The landmark layout SFace expects (apps/faceid/src/faces.rs TEMPLATE) is the standard 5-point
+112x112 face alignment used with these models.
+
+The fonts of themes (fonts/, copied to \ZARUS\FONTS as pictures and cut-down outlines of
+their letters, made by tools/mkthemefonts.py), each under the SIL Open Font License 1.1, see LICENSE.txt beside it:
+Figtree, Space Grotesk, Nunito, "Serif" (made from Source Serif 4, Adobe) and "Soft" (made
+from Quicksand). The last two have other names here because the licence reserves theirs.
+
+The word list of the on-screen keyboard's suggestions (assets/words.bin, on the disk as
+\ZARUS\WORDS.BIN) is made from SCOWL, Copyright 2000-2018 by Kevin Atkinson and others
+(among them WordNet, Copyright 1997 by Princeton University, and the UK Advanced Cryptics
+Dictionary, Copyright (c) J Ross Beresford 1993-1999), and from SymSpell's frequency lists,
+Copyright (c) 2025 mmb L, Copyright (c) 2021 Wolf Garbe (MIT License), counted in the Google
+Books Ngram data (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). All copyright
+lines and licences: assets/words-LICENSE.txt. How suggestions and corrections behave (when a
+slip is corrected, Backspace taking it back, learning words) follows ideas of Android's
+LatinIME keyboard, Copyright (C) The Android Open Source Project; the code is our own.
+
+zStore and the Text Editor contain the Inter typeface (apps/common/fonts, cut down
+to Latin letters and common signs): Copyright (C) The Inter Project Authors
+(https://github.com/rsms/inter), SIL Open Font License 1.1, see fonts/inter/LICENSE.txt.
+
+Draw (apps/draw, built as apps/bin/draw.exe) contains cut-down copies of the typefaces
+Inter, EB Garamond, JetBrains Mono, Caveat and Bebas Neue (apps/draw/fonts), SIL Open
+Font License 1.1: copyright lines and the licence in apps/draw/fonts/LICENSE.txt.
+
+What reads and writes PDF files in Draw (hayro and the libraries under it, the Foxit fonts,
+Adobe's character maps): copyright lines and licences in apps/draw/PDF-LICENSES.txt.
+
+Draw also contains these Rust libraries from
+crates.io, unchanged:
+
+  zune-core, zune-inflate, zune-jpeg, zune-png  used under the Apache License 2.0
+  miniz_oxide, adler2                           used under the Apache License 2.0
+  jpeg-encoder                                  used under the Apache License 2.0 and the
+                                                Independent JPEG Group's licence
+  https://www.apache.org/licenses/LICENSE-2.0
+  This software is based in part on the work of the Independent JPEG Group.
+
+  libm            Copyright (c) 2018 Jorge Aparicio; parts from musl, (c) 2005-2020 Rich Felker, et al.
+  simd-adler32    Copyright (c) 2021 Marvin Countryman
+  Both MIT License: the permission notice above, with these copyright lines.
+
+The Text Editor (apps/editor, built as apps/bin/editor.exe) contains a cut-down copy of the
+typeface Noto Sans Mono (apps/editor/fonts), SIL Open Font License 1.1: copyright line and
+licence in apps/editor/fonts/LICENSE.txt. It also contains these Rust libraries from
+crates.io, unchanged:
+
+  regex-automata, regex-syntax, fontdue, hashbrown, ttf-parser, str_indices, bit-set,
+  bit-vec, allocator-api2, equivalent           used under the Apache License 2.0
+                                                (https://www.apache.org/licenses/LICENSE-2.0)
+  foldhash             Copyright (c) 2024 Orson Peters, zlib License (https://zlib.net/zlib_license.html)
+
+  fancy-regex          Copyright 2015 The Fancy Regex Authors
+  crop                 Copyright (c) 2023 Riccardo Mazzarini
+  aho-corasick, memchr Copyright (c) 2015 Andrew Gallant
+  core_maths           Copyright (c) 2024 Robert Bastian
+  libm                 Copyright (c) 2018 Jorge Aparicio; parts from musl, (c) 2005-2020 Rich Felker, et al.
+  The last five under the MIT License: the permission notice above, with these copyright lines.
+
+zStore (apps/store, built as apps/bin/store.exe) and the updater (apps/updater) contain these
+libraries from crates.io, unchanged:
+
+  webpki-roots                 the certificate authorities servers are checked with:
+                               Mozilla's list, CDLA-Permissive-2.0
+                               (https://cdla.dev/permissive-2-0/)
+  rustls, rustls-rustcrypto, the RustCrypto libraries, num-*, rand*, rustfft, fontdue,
+  zune-* and the other small ones
+                               used under the Apache License 2.0
+                               (https://www.apache.org/licenses/LICENSE-2.0)
+
+  curve25519-dalek   Copyright (c) 2016-2021 isis agora lovecruft, Henry de Valence;
+                     parts Copyright (c) 2012 The Go Authors
+  ed25519-dalek      Copyright (c) 2017-2019 isis agora lovecruft
+  x25519-dalek       Copyright (c) 2017-2021 isis agora lovecruft, (c) 2019-2021 DebugSteven
+  subtle             Copyright (c) 2016-2024 Isis Agora Lovecruft, Henry de Valence
+  All four BSD 3-Clause License (below).
+
+  core_maths         Copyright (c) 2024 Robert Bastian
+  extended           Copyright 2022 Dietrich Epp
+  generic-array      Copyright (c) 2015 Bartlomiej Kaminski
+  libm, simd-adler32 as above
+  spin               Copyright (c) 2014 Mathijs van de Nes
+  ed25519-compact    Copyright (c) 2020-2026 Frank Denis (checks the signature on zStore's list)
+  All MIT License: the permission notice above, with these copyright lines.
+
+  foldhash           Copyright (c) 2024 Orson Peters. zlib License.
+  rustls-webpki, untrusted
+                     Copyright 2015-2016 Brian Smith. ISC License: permission to use, copy,
+                     modify, and/or distribute this software for any purpose with or without
+                     fee is hereby granted, provided that the above copyright notice and this
+                     permission notice appear in all copies. The software is provided "as is"
+                     and the authors disclaim all warranties.
+
+  BSD License: Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+  1. Redistributions of source code must retain the above copyright notice, this list of
+     conditions and the following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright notice, this list of
+     conditions and the following disclaimer in the documentation and/or other materials
+     provided with the distribution.
+  3. (3-Clause) Neither the name of the copyright holder nor the names of its contributors
+     may be used to endorse or promote products derived from this software without specific
+     prior written permission.
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS
+  OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+  COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+  EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+  HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+  TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+  EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The 3D driver (apps/gpu3d, \ZARUS\GPU\VULKAN-1.DLL) is Mesa's Intel Vulkan driver "anv"
+(Mesa 26.3.2, MIT License) built for Zarus OS, with BLAKE3, xxHash, libclc and parts of
+Berkeley SoftFloat inside; compat/xf86drm.h is from libdrm (MIT License). Copyright lines
+and licence texts: apps/gpu3d/LICENSES.txt, which goes next to the DLL.
+

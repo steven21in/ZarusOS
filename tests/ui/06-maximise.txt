@@ -1,0 +1,17 @@
+title   The green button maximises under the menu bar, title bar and menu bar stay (Windows 11 style), and gives the window back
+tap     @Dock:Files
+waitfor view Files
+expect  full false
+tap     @WinZoom
+wait    1000
+expect  full false                      # no full screen: the menu bar stays
+expect  target Home                     # GO! in the menu bar
+expect  target WinClose                 # the title bar keeps its buttons
+expect  target WinZoom
+mask    1500 0 420 64                   # menu bar clock
+screen  files-maximised
+tap     @WinZoom                        # gives the window back
+wait    1000
+expect  target Home
+expect  target WinClose
+screen  files-restored-dock

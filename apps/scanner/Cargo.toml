@@ -1,0 +1,22 @@
+[package]
+name = "scanner"
+version = "0.1.0"
+edition = "2024"
+description = "The malware scanner's pattern rules and publisher checks, a program of its own"
+
+[[bin]]
+name = "scanner"
+path = "src/main.rs"
+test = false
+bench = false
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"

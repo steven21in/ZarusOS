@@ -1,0 +1,15 @@
+title   System Log opens from the Control Panel, filters and clears
+tap     @Menu(0)
+waitfor menu "Control Panel"
+tap     "@PanelItem:System Log"
+waitfor front "System Log"
+expect  target Log(100)                 # the first line
+tap     @Log(100)
+expect  target Log(23)                  # it is shown in full, with Close
+tap     @Log(23)
+expect  no target Log(23)
+tap     @Log(22)                        # Clear
+tap     @Log(1)                         # Warnings: none now
+wait    800
+screen  system-log
+expect  no target Log(100)

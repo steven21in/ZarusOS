@@ -1,0 +1,35 @@
+title   Camera app: the volume buttons on the edge zoom in and out; with the infrared camera, and in other apps, they change the volume
+run     cam learn off
+run     cam sim sun
+run     sound volume 50
+run     open 1
+waitfor front Camera
+tap     @Cam(10)
+waitfor log "camera: first picture shown" 20000
+run     power buttons sim d1,d2
+waitfor log "camera zoom 1.2x"
+run     power buttons sim d1             # held: goes on by itself, to the end
+waitfor log "camera zoom 4.0x" 8000
+run     power buttons sim d2
+run     power buttons sim d3,d4
+waitfor log "camera zoom 3.8x"
+run     power buttons sim d3
+waitfor log "camera zoom 1.0x" 8000
+run     power buttons sim d4
+run     sound
+waitfor log "volume 50,"
+expect  menu null
+# The infrared picture doesn't zoom.
+tap     @Cam(11)
+wait    1500
+run     power buttons sim d1,d2
+waitfor log "volume 60%"
+wait    2500
+tap     @Cam(10)
+wait    1500
+tap     @WinClose
+wait    1500
+run     power buttons sim d3,d4
+waitfor log "volume 50%"
+run     cam sim off
+run     cam learn on

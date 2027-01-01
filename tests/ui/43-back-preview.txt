@@ -1,0 +1,19 @@
+title   Back preview: a swipe in from the left edge shows where Back will land, and goes there on letting go
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Dock:Files
+waitfor view Files
+wait    1000
+run     touch inject down 9 4 600
+run     touch inject move 9 40 600
+run     touch inject move 9 160 600
+run     touch inject move 9 420 600
+wait    500
+expect  view Files
+run     touch inject up 9
+waitfor view Settings
+wait    800
+tap     @WinClose
+wait    500
+tap     @WinClose
+waitfor view Home

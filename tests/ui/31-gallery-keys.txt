@@ -1,0 +1,75 @@
+title   Gallery with a keyboard: arrows, picking several, Delete to the Recycle Bin, and the F11 slide show
+# (Made-up photos in a folder of their own: never the person's.)
+run     cam demo 14
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 14 10000
+wait    2500                             # the small pictures
+key     right                            # the first press shows where the keyboard is
+waitfor gallery.at IMG_0014.PNG
+key     right
+waitfor gallery.at IMG_0013.PNG
+key     shift-right
+key     shift-right
+waitfor gallery.selected 3
+expect  gallery.at IMG_0011.PNG
+wait    500
+screen  gallery-picked 192 143 1536 831
+# F11 with photos picked: those only, from the keyboard's one on, round and round.
+key     f11
+waitfor gallery.slideshow IMG_0011.PNG 8000
+key     spc                              # hold it
+key     right
+waitfor gallery.slideshow IMG_0013.PNG 8000
+key     right
+waitfor gallery.slideshow IMG_0012.PNG 8000
+wait    1500
+screen  gallery-slideshow
+key     esc
+waitfor gallery.slideshow null
+expect  gallery.selected 3
+# Delete: the picked ones go to the Recycle Bin, Ctrl+Z brings them back.
+key     delete
+waitfor gallery.items 11 10000
+expect  gallery.selected 0
+key     ctrl-z
+waitfor gallery.items 14 10000
+# One large photo: arrows go on and back, all four.
+key     ret
+waitfor gallery.loaded true
+expect  gallery.open IMG_0010.PNG
+key     left
+waitfor gallery.open IMG_0011.PNG
+key     down
+key     right
+waitfor gallery.open IMG_0009.PNG
+key     up
+waitfor gallery.open IMG_0010.PNG
+key     delete                           # then the one behind it is on show
+waitfor gallery.open IMG_0009.PNG 10000
+expect  gallery.items 13
+# F11 with nothing picked: all of them; a tap ends it.
+key     f11
+waitfor gallery.slideshow IMG_0009.PNG 8000
+waitfor gallery.slideshow IMG_0008.PNG 12000    # by itself
+tap     900 600
+waitfor gallery.slideshow null
+key     esc
+waitfor gallery.open null
+expect  no target Cam(103)
+# By finger: Select, then two photos.
+tap     @Cam(109)
+waitfor target Cam(110)
+tap     @Cam(200)
+tap     @Cam(203)
+waitfor gallery.selected 2
+tap     @Cam(113)
+waitfor menu "menu 241"
+key     esc
+waitfor menu null
+tap     @Cam(111)
+waitfor gallery.selected 0
+tap     @WinClose
+run     cam demo 0

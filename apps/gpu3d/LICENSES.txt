@@ -1,0 +1,187 @@
+vulkan-1.dll here is Mesa's Intel Vulkan driver ("anv", Mesa 26.3.2, https://mesa3d.org),
+built for Zarus OS. It is not the Khronos Vulkan loader, and not a conformant
+implementation. The changes and build files are in the Zarus OS source, apps/gpu3d.
+vktest.exe is Zarus OS's own test of it.
+
+Mesa, with parts of libdrm (xf86drm.h) and of the Linux kernel's DRM headers, is under
+the MIT License:
+
+  Copyright (c) 2013-2025 Advanced Micro Devices, Inc
+  Copyright (c) 2019-2024 Alyssa Rosenzweig
+  Copyright (c) 2019 Andreas Baierl
+  Copyright (c) 2025-2026 Arm Ltd
+  Copyright (c) 2016-2023 Bas Nieuwenhuizen
+  Copyright (c) 1999-2008 Brian Paul
+  Copyright (c) 2014-2019 Broadcom
+  Copyright (c) 2011 Christian König
+  Copyright (c) 2012-2019 Christian Rau
+  Copyright (c) 2022 Collabora Ltc
+  Copyright (c) 2015-2026 Collabora Ltd
+  Copyright (c) 2012-2025 Collabora, Ltd
+  Copyright (c) 2014-2017 Connor Abbott
+  Copyright (c) 2007 Dave Airlie
+  Copyright (c) 2008 Dennis Smit
+  Copyright (c) 2017 Faith Ekstrand
+  Copyright (c) 2003 Felix Kuehling
+  Copyright (c) 2022 Friedrich Vock
+  Copyright (c) 2013-2021 Google
+  Copyright (c) 2018 Google Inc
+  Copyright (c) 2019-2026 Google LLC
+  Copyright (c) 2012-2024 Google, Inc
+  Copyright (c) 2017 Gražvydas Ignotas
+  Copyright (c) 2017-2023 Hans-Kristian Arntzen
+  Copyright (c) 2024 Igalia
+  Copyright (c) 2020-2026 Igalia S.L
+  Copyright (c) 2025 Igalia SL
+  Copyright (c) 2025 Imagination Technologies Ltd
+  Copyright (c) 2015 Intel
+  Copyright (c) 2006-2026 Intel Corporation
+  Copyright (c) 2015 Intel Ltd
+  Copyright (c) 2007 Jakob Bornecrantz
+  Copyright (c) 2020 Jonathan Marek
+  Copyright (c) 2020 Julian Winkler
+  Copyright (c) 1988-2004 Keith Packard and Bart Massey
+  Copyright (c) 2012-2023 Krzysztof Gabis
+  Copyright (c) 2020 Lag Free Games, LLC
+  Copyright (c) 2010 Luca Barbieri
+  Copyright (c) 2011-2023 LunarG, Inc
+  Copyright (c) 2010-2011 Marek Olšák
+  Copyright (c) 2020 Microsoft Corporation
+  Copyright (c) 2020 Mike Blumenkrantz
+  Copyright (c) 2015 Philip Taylor
+  Copyright (c) 1999 Precision Insight, Inc., Cedar Park, Texas
+  Copyright (c) 2019-2020 Raspberry Pi Ltd
+  Copyright (c) 2014-2023 Red Hat
+  Copyright (c) 2008-2025 Red Hat Inc
+  Copyright (c) 2004 Roland Scheidegger
+  Copyright (c) 2020 Serge Martin
+  Copyright (c) 2021 Snap Inc
+  Copyright (c) 2015 The Android Open Source Project
+  Copyright (c) 2008-2026 The Khronos Group Inc
+  Copyright (c) 2015-2017 Thomas Helland
+  Copyright (c) 2017-2023 Timothy Arceri
+  Copyright (c) 2003 Tungsten Graphics, Inc., Cedar Park, Texas
+  Copyright (c) 2007-2008 Tungsten Graphics, Inc., Cedar Park, TX., USA
+  Copyright (c) 2000 VA Linux Systems, Inc., Sunnyvale, California
+  Copyright (c) 2023-2024 Valve Corpoation
+  Copyright (c) 2015-2026 Valve Corporation
+  Copyright (c) 2010 Valve Software
+  Copyright (c) 2019 Vasily Khoruzhick
+  Copyright (c) 2003-2015 VMware, Inc
+  Copyright (c) 2006 VMware, Inc., Bismarck, ND. USA
+  Copyright (c) 1999 Wittawat Yamwong
+  Copyright (c) 2022 Yongang Luo
+  Copyright (c) 2022-2025 Yonggang Luo
+  and the other Mesa and libdrm contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+---- Also inside
+
+BLAKE3 (https://github.com/BLAKE3-team/BLAKE3): public domain (CC0 1.0).
+
+libclc (https://libclc.llvm.org), a few functions of the driver's own shaders: MIT License
+as above, Copyright (c) 2011-2019 by the contributors listed in its CREDITS.TXT.
+
+mingw-w64's start-up code and winpthreads: MIT License as above and public domain,
+Copyright (c) 2009-2022 by the mingw-w64 project; winpthreads' pthread.h: BSD 3-Clause
+License as below, Copyright (c) 2010 Lockless Inc. GCC's libgcc and libstdc++ are used
+under the GCC Runtime Library Exception.
+
+---- xxHash (BSD 2-Clause License)
+
+Copyright (C) 2012-2023 Yann Collet
+
+BSD 2-Clause License (https://www.opensource.org/licenses/bsd-license.php)
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+     notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+     copyright notice, this list of conditions and the following disclaimer
+     in the documentation and/or other materials provided with the
+     distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---- Berkeley SoftFloat Release 3e, parts (BSD 3-Clause License)
+
+Copyright 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018 The Regents of the
+University of California.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+ 1. Redistributions of source code must retain the above copyright notice,
+    this list of conditions, and the following disclaimer.
+
+ 2. Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions, and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+
+ 3. Neither the name of the University nor the names of its contributors
+    may be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS "AS IS", AND ANY
+EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE, ARE
+DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+---- C11 threads for Windows, Copyright yohhoy 2012
+
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization obtaining a
+copy of the software and accompanying documentation covered by this license (the
+"Software") to use, reproduce, display, distribute, execute, and transmit the Software,
+and to prepare derivative works of the Software, and to permit third-parties to whom the
+Software is furnished to do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including the above
+license grant, this restriction and the following disclaimer, must be included in all
+copies of the Software, in whole or in part, and all derivative works of the Software,
+unless such copies or derivative works are solely in the form of machine-executable
+object code generated by a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR ANYONE
+DISTRIBUTING THE SOFTWARE BE LIABLE FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+THE USE OR OTHER DEALINGS IN THE SOFTWARE.

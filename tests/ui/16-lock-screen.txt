@@ -1,0 +1,40 @@
+title   The lock screen: clock, Face ID eyes (looking, face seen, checking, welcome, not you), PIN keys; the right PIN unlocks
+run     open 0
+waitfor view Terminal
+type    lock pin
+key     ret
+wait    1500
+type    1234
+key     ret
+wait    500
+run     lock
+waitfor view Lock
+wait    1500
+mask    0 0 1920 60
+mask    150 320 820 280
+screen  lock-screen
+run     lock msg
+wait    300
+screen  lock-message-wrapped
+run     lock ring1
+wait    300
+screen  lock-ring-looking
+run     lock ring2
+wait    300
+screen  lock-ring-found
+run     lock ring3
+wait    300
+screen  lock-ring-matching
+run     lock ring4
+wait    300
+screen  lock-ring-welcome
+run     lock ring5
+wait    700
+screen  lock-ring-not-you
+run     lock ring0
+tap     @Digit(1)
+tap     @Digit(2)
+tap     @Digit(3)
+tap     @Digit(4)
+waitfor view Home
+run     lock clear

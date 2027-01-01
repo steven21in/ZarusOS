@@ -1,0 +1,24 @@
+title   Settings > Antivirus: its four tabs, and quick and full scans that run to the end
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(15)                         # Antivirus
+wait    800
+expect  target Set(20923)                # Update Now (no picture: the lists on this page differ between PCs)
+expect  target Set(20920)                # Scan Now
+tap     @Set(20002)                      # Protection
+wait    600
+mask    1280 0 640 64                    # the clock
+mask    1290 700 420 260                 # trusted publishers: what this PC's Windows trusts
+screen  antivirus-protection
+tap     @Set(20001)                      # Scan
+wait    600
+expect  target Set(20921)                # Full scan (the folder buttons depend on what earlier tests made)
+tap     @Set(20920)                      # Quick scan
+waitfor log "[avscan] Quick scan done" 30000
+run     scan full
+waitfor log "[avscan] Full scan done" 60000
+tap     @Set(20003)                      # History
+wait    600
+expect  target Set(20924)                # Clear history
+tap     @WinClose
+waitfor view Home

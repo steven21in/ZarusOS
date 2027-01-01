@@ -1,0 +1,61 @@
+title   Settings > Advanced: the switches that only Terminal commands had, kept until put back, and reports in the Terminal
+run     advanced usual
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(17)
+wait    600
+tap     @Set(20100)                      # Touch screen
+wait    600
+screen  advanced-touch
+tap     @Set(21010)                      # the edge grip off
+wait    400
+tap     @Set(21001)                      # only large palms
+wait    400
+run     advanced
+expect  log "grip       0 (0-1, usual 1, kept)"
+expect  log "palms      1 (0-2, usual 2, kept)"
+screen  advanced-touch-changed
+tap     @Set(20101)                      # Movement
+wait    500
+screen  advanced-movement
+tap     @Set(21206)                      # to the graphics chip's switches
+wait    600
+expect  no target Set(21206)
+tap     @Set(17)
+wait    500
+tap     @Set(20102)                      # Memory
+wait    500
+mask    1280 0 640 64                    # the clock
+mask    880 200 860 160                  # the memory in use now
+mask    880 440 860 90                   # the swap file in use: other tests' too
+screen  advanced-memory
+mask    none
+tap     @Set(20103)                      # Processor & power
+wait    500
+tap     @Set(21202)                      # USB pauses during sleep
+waitfor log "USB will be suspended while asleep"
+tap     @Set(21202)
+waitfor log "USB keeps running while asleep"
+wait    400
+screen  advanced-power
+tap     @Set(20104)                      # Face ID match
+wait    500
+screen  advanced-face
+tap     @Set(21204)                      # stricter by 0.01, and back
+waitfor log "face: accept limit now 0.460"
+wait    600
+tap     @Set(21203)
+waitfor log "face: accept limit now 0.450"
+wait    600
+tap     @Set(21210)                      # Back to usual, after asking
+wait    800
+tap     @PanelItem(1)
+wait    800
+run     advanced
+expect  log "grip       1 (0-1, usual 1)"
+expect  no target Set(21210)
+tap     @Set(20105)                      # Reports
+wait    500
+screen  advanced-reports
+tap     @Set(21227)                      # USB: runs in the Terminal
+waitfor view Terminal

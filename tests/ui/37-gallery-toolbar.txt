@@ -1,0 +1,58 @@
+title   Gallery: the toolbar: kinds, order, size, collage, More and the tools for picked photos
+run     cam demo 20
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 20 10000
+wait    1500
+screen  gallery-toolbar 192 143 1536 831
+# Narrowed to videos (there is none), then all again with Esc.
+tap     @Cam(182)
+waitfor gallery.items 0 5000
+wait    300
+screen  gallery-toolbar-none 192 143 1536 831
+key     esc
+waitfor gallery.items 20 5000
+# (The Gallery can tell of its photos a moment before its toolbar is drawn again.)
+waitfor target Cam(171)
+# The oldest first, then larger.
+tap     @Cam(171)
+wait    800
+tap     @Cam(172)
+wait    1500
+screen  gallery-toolbar-large 192 143 1536 831
+tap     @Cam(172)
+wait    1000
+screen  gallery-toolbar-small 192 143 1536 831
+tap     @Cam(172)
+tap     @Cam(171)
+wait    500
+# Collage starts picking; two photos make it usable.
+tap     @Cam(147)
+wait    500
+tap     @Cam(200)
+tap     @Cam(201)
+waitfor gallery.selected 2
+wait    6000                             # (its notice goes)
+screen  gallery-toolbar-picking 192 143 1536 831
+tap     @Cam(147)
+waitfor gallery.page collage 5000
+key     esc
+waitfor gallery.page photos
+key     esc
+waitfor gallery.selected 0
+tap     @Cam(175)
+wait    600
+screen  gallery-toolbar-more 192 143 1536 831
+tap     @PanelItem(1)
+waitfor gallery.page clean 5000
+key     esc
+tap     @Cam(120)
+waitfor gallery.page photos
+# The Camera's own app.
+tap     @Cam(174)
+waitfor front Camera 8000
+tap     @WinClose
+tap     @WinClose
+run     cam demo 0

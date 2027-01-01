@@ -1,0 +1,9 @@
+title   Applications menu opens, lists Files, and opens it
+tap     @Menu(1)
+waitfor menu Applications
+expect  target PanelItem:Files
+screen  applications-menu
+tap     @PanelItem:Files                 # the row in the menu, not the dock icon
+waitfor view Files
+expect  front Files
+expect  menu null

@@ -1,0 +1,18 @@
+title   The buttons on the Surface's edge change the volume, repeat while held, and show the slider
+run     sound volume 50
+run     uitest hold                      # or the slider is gone before a busy PC looks for it
+run     power buttons sim d1,d2
+waitfor log "volume 60%"
+waitfor menu level
+run     uitest go
+wait    900
+run     sound                            # a short press is one step
+waitfor log "volume 60,"
+run     power buttons sim d3             # held: goes on by itself
+waitfor log "volume 20%" 5000
+run     power buttons sim d4
+run     sound volume 50
+wait    900
+run     sound
+waitfor log "volume 50,"
+waitfor menu null

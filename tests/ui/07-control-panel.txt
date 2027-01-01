@@ -1,0 +1,6 @@
+title   Control Panel menu opens and closes again on a second tap
+tap     @Menu(0)
+waitfor menu "Control Panel"
+screen  control-panel-menu
+tap     @Menu(0)
+waitfor menu null

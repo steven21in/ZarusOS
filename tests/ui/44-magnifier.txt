@@ -1,0 +1,35 @@
+title   Magnifier: a finger held on text in the Terminal brings up a loupe that follows it, gone on lifting
+run     open 0
+waitfor view Terminal
+# Earlier tests may have left text here: start from an empty Terminal.
+type    clear
+key     ret
+wait    800
+type    echo magnifier test line
+key     ret
+wait    800
+type    echo magnifier test line
+key     ret
+wait    800
+type    echo magnifier test line
+key     ret
+wait    800
+type    echo magnifier test line
+key     ret
+wait    800
+type    echo magnifier test line
+key     ret
+wait    800
+run     touch inject down 9 300 400
+wait    1200
+run     touch inject move 9 330 420
+wait    500
+run     loupe
+expect  log loupe shown
+screen  magnifier 0 150 900 450
+run     touch inject up 9
+wait    500
+run     loupe
+expect  log loupe hidden
+tap     @WinClose
+waitfor view Home

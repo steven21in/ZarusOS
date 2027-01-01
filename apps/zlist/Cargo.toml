@@ -1,0 +1,28 @@
+[package]
+name = "zlist"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "zStore's signed list of apps: reading it, checking it, and signing it"
+
+[[bin]]
+name = "zsign"
+path = "src/zsign.rs"
+required-features = ["sign"]
+
+[features]
+# The tool that makes keys and signs (tools/zstore.py runs it on the PC). The kernel and
+# zStore only check.
+sign = ["ed25519-compact/random", "dep:argon2", "dep:chacha20poly1305", "dep:rpassword"]
+
+[dependencies]
+# Ed25519 in plain Rust, without vector code (MIT): threads in the kernel keep no AVX registers.
+ed25519-compact = { version = "2.8", default-features = false }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"], optional = true }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"], optional = true }
+rpassword = { version = "7", optional = true }
+
+[workspace]
+
+[profile.dev]
+opt-level = 2

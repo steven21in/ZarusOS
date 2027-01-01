@@ -1,0 +1,9 @@
+title   The desktop starts on the home screen with the menu bar and dock
+expect  view Home
+expect  menu null
+
+expect  target Menu(0)
+expect  target Menu(1)
+expect  target Search
+expect  target Dock:Files
+screen  home

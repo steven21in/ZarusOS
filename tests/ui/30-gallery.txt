@@ -1,0 +1,53 @@
+title   Gallery: an app of its own with the Camera's photos; it scrolls, keeps its photo while away, and the Camera's button opens it
+# (Made-up photos in a folder of their own: never the person's.)
+run     cam demo 40
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+expect  running Gallery
+expect  no running Camera
+expect  no target Cam(100)               # no way back to a camera it didn't come from
+waitfor target Cam(200) 10000
+wait    4000                             # the small pictures
+screen  gallery-app 192 143 1536 831
+expect  no target Cam(239)               # the oldest is further down
+run     multi 960 850 -> 960 250
+wait    600
+run     multi 960 850 -> 960 250
+wait    600
+run     multi 960 850 -> 960 250
+waitfor target Cam(239)
+wait    1200
+screen  gallery-scrolled 192 143 1536 831
+tap     @Cam(239)                        # large
+waitfor target Cam(103)
+expect  target Cam(104)                  # a newer one before it
+expect  no target Cam(105)               # and none after
+wait    1500
+screen  gallery-photo 192 143 1536 831
+tap     @Dock:Files                      # away and back: the same photo
+waitfor front Files
+tap     @Dock:Gallery
+waitfor front Gallery
+wait    1000
+expect  target Cam(103)
+expect  no target Cam(105)
+tap     @Cam(102)                        # back to the grid
+waitfor no target Cam(103)
+tap     @WinClose
+waitfor front Files                      # the window behind it
+expect  no running Gallery
+# From the Camera's button.
+tap     @Dock:Camera
+waitfor front Camera
+wait    1000
+tap     @Cam(4)
+waitfor front Gallery 10000
+waitfor target Cam(200) 10000
+expect  running Camera
+expect  no target Cam(100)
+tap     @Dock:Camera
+waitfor front Camera
+waitfor target Cam(3)
+run     cam demo 0

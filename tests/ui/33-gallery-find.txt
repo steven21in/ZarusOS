@@ -1,0 +1,98 @@
+title   Gallery: search, Clean Up (copies, similar shots, largest) and the Recycle Bin
+# (Made-up photos in a folder of their own: never the person's. The last three are shots
+# of the same thing; 36 is the same picture as 1.)
+run     cam demo 36 3
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 39 10000
+# The search: by date, by name, and by kind.
+key     ctrl-f
+waitfor target Set(902)                 # the search box
+wait    400
+type    july 2025
+key     ret
+waitfor gallery.page search
+expect  gallery.items 25
+wait    1500
+screen  gallery-search 192 143 1536 831
+tap     @Cam(182)                        # videos only
+waitfor gallery.items 0
+tap     @Cam(180)
+waitfor gallery.items 25
+tap     @Cam(140)                        # other words, over the old ones
+wait    400
+screen  gallery-search-sheet 192 143 1536 831
+key     esc
+key     esc
+waitfor gallery.page photos
+expect  gallery.items 39
+# Clean Up: one picture is there twice.
+tap     @Cam(121)
+waitfor gallery.page albums
+wait    500
+screen  gallery-tools 192 143 1536 831
+tap     @Cam(62002)
+waitfor gallery.page clean
+waitfor gallery.cleaned true 20000
+wait    500
+screen  gallery-clean 192 143 1536 831
+tap     @Cam(130)
+waitfor gallery.page copies
+expect  gallery.items 2
+expect  gallery.groups 1
+wait    500
+screen  gallery-copies 192 143 1536 831
+tap     @Cam(141)                        # the extra one
+waitfor gallery.selected 1
+key     delete
+waitfor gallery.items 0 10000
+key     esc
+waitfor gallery.page clean
+tap     @Cam(131)
+waitfor gallery.page similar
+expect  gallery.items 3
+expect  gallery.groups 1
+key     esc
+waitfor gallery.page clean
+tap     @Cam(132)
+waitfor gallery.page largest
+expect  gallery.items 38
+key     esc
+key     esc
+waitfor gallery.page albums
+# The bin: the deleted one comes back; then for good.
+tap     @Cam(62003)
+waitfor gallery.page bin
+expect  gallery.items 1
+tap     @Cam(200)
+waitfor gallery.loaded true 8000
+key     delete                           # (already in the bin: nothing)
+wait    300
+screen  gallery-bin 192 143 1536 831
+tap     @Cam(142)
+waitfor gallery.items 0 10000
+waitfor target Cam(120) 10000
+tap     @Cam(120)
+waitfor gallery.items 39 10000
+key     right                            # another one goes, and then for good
+key     delete
+waitfor gallery.items 38 10000
+tap     @Cam(121)
+waitfor gallery.page albums
+tap     @Cam(62003)
+waitfor gallery.items 1
+tap     @Cam(109)
+tap     @Cam(200)
+waitfor gallery.selected 1
+tap     @Cam(143)
+wait    600
+expect  gallery.items 1                  # it asks first
+tap     @PanelItem(1)
+waitfor gallery.items 0 10000
+waitfor target Cam(120) 10000
+tap     @Cam(120)
+waitfor gallery.items 38 10000
+tap     @WinClose
+run     cam demo 0

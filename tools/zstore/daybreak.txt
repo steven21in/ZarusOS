@@ -1,0 +1,12 @@
+name Daybreak
+by Zarus OS
+line A private web browser that blocks ads and trackers
+about Blocks ads and trackers by itself, with rules of your own for each site. Private tabs leave nothing behind.
+about Bookmarks, history, downloads, find in page, saved passwords and a reading view. Tabs on top or at the side, light or dark.
+about Chromium draws the pages. Live streams, and sites with H.264 video or AAC sound, can't be played yet.
+system 0.7
+licence Apache 2.0, with Chromium (BSD)
+code https://github.com/steven21in/zdaybreak
+uses files you download or send to a site
+internet yes
+news The first version in zStore

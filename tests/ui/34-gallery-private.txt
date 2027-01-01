@@ -1,0 +1,132 @@
+title   Gallery: the private album (set up, wrong password, photos in and out, locking)
+# (Checking a password takes a moment, longer on a busy PC: wait for the sheet, Set(902).)
+# (Made-up photos, and a private album of their own that `cam demo` clears.)
+run     cam demo 8
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 8 10000
+# Two photos are picked; the first time a password is chosen, twice.
+tap     @Cam(109)
+tap     @Cam(200)
+tap     @Cam(201)
+waitfor gallery.selected 2
+tap     @Cam(126)                        # Move
+waitfor gallery.page send
+wait    500
+screen  gallery-private-send 192 143 1536 831
+tap     @Cam(62001)                      # Private Album
+waitfor target Set(902) 15000
+wait    500
+type    apple tree
+wait    400
+screen  gallery-private-new 192 143 1536 831
+key     ret
+wait    500
+waitfor target Set(902) 15000
+type    apple trea                       # not the same
+key     ret
+wait    500
+waitfor target Set(902) 15000
+screen  gallery-private-differ 192 143 1536 831
+type    apple tree
+key     ret
+wait    500
+waitfor target Set(902) 15000
+type    apple tree
+key     ret
+waitfor gallery.page private 10000
+waitfor gallery.items 2 20000
+wait    2000
+screen  gallery-private 192 143 1536 831
+tap     @Cam(200)
+waitfor gallery.loaded true 8000
+expect  gallery.open (private)
+key     delete                           # (only its own button deletes in here)
+wait    300
+screen  gallery-private-one 192 143 1536 831
+# Leaving it locks it; the photos are in no other list.
+key     esc
+key     esc
+waitfor gallery.page albums
+expect  gallery.items 6
+tap     @Cam(62004)
+waitfor target Set(902) 15000
+wait    500
+type    apple trees
+key     ret
+wait    500
+waitfor target Set(902) 15000
+wait    500
+screen  gallery-private-wrong 192 143 1536 831
+waitfor gallery.page albums
+type    apple tree
+key     ret
+waitfor gallery.items 2 10000
+expect  gallery.page private
+# Another app in front: locked.
+tap     @Dock:Files
+waitfor front Files
+wait    800
+screen  gallery-private-left 192 143 180 790   # (beside Files: what that lists depends on the tests before)
+tap     @Dock:Gallery
+waitfor front Gallery
+waitfor gallery.page albums
+# A new password: the old one opens it no more.
+tap     @Cam(62004)
+waitfor target Set(902) 15000
+wait    500
+type    apple tree
+key     ret
+waitfor gallery.items 2 10000
+waitfor target Cam(146)
+tap     @Cam(146)
+waitfor target Set(902) 15000
+wait    500
+type    apple tree
+key     ret
+wait    500
+waitfor target Set(902) 15000
+wait    500
+type    pear tree
+key     ret
+wait    500
+type    pear tree
+key     ret
+wait    500
+waitfor target Cam(102) 15000            # (the sheet is gone)
+expect  gallery.page private
+tap     @Cam(102)                        # Albums
+waitfor gallery.page albums
+tap     @Cam(62004)
+waitfor target Set(902) 15000
+wait    500
+type    apple tree
+key     ret
+waitfor gallery.page albums
+wait    500
+waitfor target Set(902) 15000
+wait    500
+type    pear tree
+key     ret
+waitfor gallery.items 2 10000
+# One comes out again, the other goes for good.
+tap     @Cam(109)
+tap     @Cam(200)
+waitfor gallery.selected 1
+tap     @Cam(144)
+waitfor gallery.items 1 10000
+tap     @Cam(200)
+waitfor gallery.loaded true 8000
+tap     @Cam(145)
+wait    600
+expect  gallery.items 1                  # it asks first
+tap     @PanelItem(1)
+waitfor gallery.items 0 10000
+wait    300
+screen  gallery-private-empty 192 143 1536 831
+tap     @Cam(120)
+waitfor gallery.items 7 10000
+tap     @WinClose
+run     cam demo 0

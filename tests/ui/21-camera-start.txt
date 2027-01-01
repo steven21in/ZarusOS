@@ -1,0 +1,24 @@
+title   Camera app (pretend camera): opens without a flicker, the first picture has the right exposure, the next start begins with it; a window changing size keeps its picture
+run     cam learn off
+run     cam sim sun
+run     open 1
+waitfor front Camera
+waitfor log "camera: first picture shown" 20000
+tap     @Cam(1)
+wait    1000
+tap     @WinClose
+wait    2500
+run     open 1
+waitfor front Camera
+# (The last start left its exposure: right at once, however slow the machine.)
+waitfor log " right after" 20000
+wait    1000
+# Other size and back (it may have opened maximised, after 21-camera-infrared): the
+# camera keeps running.
+tap     @WinZoom
+wait    2500
+tap     @WinZoom
+wait    2500
+expect  target Cam(3)
+run     cam sim off
+run     cam learn on

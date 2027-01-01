@@ -1,0 +1,23 @@
+--- a/dlls/win32u/sysparams.c	2026-12-21 11:50:38.883773825 +0000
++++ b/dlls/win32u/sysparams.c	2026-12-21 11:50:38.885487135 +0000
+@@ -2140,8 +2140,20 @@
+ /**********************************************************************
+  *           get_thread_dpi_awareness
+  */
++static DPI_AWARENESS thread_dpi_awareness(void);
++
++/* Zarus OS: programs that don't declare DPI awareness are treated as system aware.
++ * Windows draws them at 96 dpi and stretches the picture (150% on a Surface Go);
++ * we have no such stretching, so at 96 dpi their text came out unreadably small.
++ * System aware, they draw their fonts, dialogs and controls at the system DPI. */
+ DPI_AWARENESS get_thread_dpi_awareness(void)
+ {
++    DPI_AWARENESS ret = thread_dpi_awareness();
++    return ret == DPI_AWARENESS_UNAWARE ? DPI_AWARENESS_SYSTEM_AWARE : ret;
++}
++
++static DPI_AWARENESS thread_dpi_awareness(void)
++{
+     struct ntuser_thread_info *info = NtUserGetThreadInfo();
+     ULONG_PTR context = info->dpi_awareness;
+ 

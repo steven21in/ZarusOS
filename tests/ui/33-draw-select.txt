@@ -1,0 +1,65 @@
+title   Draw: select, move, erase and mask parts of a picture, heal, and the Select menu
+tap     @Dock:Draw
+waitfor view Draw
+waitfor target Draw:Tab(1)
+wait    1500
+tap     @Draw:Swatch(4)
+wait    300
+run     tap 500 450 1000 450
+wait    400
+tap     @Draw:Swatch(9)
+wait    300
+run     tap 750 300 750 700
+wait    400
+# A rectangle, and its bar: soft edge and what to do with it.
+tap     @Draw:Tool(Select)
+waitfor draw.tool Select
+run     tap 600 380 900 560
+waitfor draw.selected 1
+wait    600
+screen  draw-selected
+# The selected part on a layer of its own, moved.
+key     ctrl-j
+waitfor draw.layers 3
+tap     @Draw:Tool(Move)
+waitfor draw.tool Move
+run     tap 750 450 850 650
+wait    1200
+screen  draw-moved
+key     ctrl-z
+key     ctrl-z
+waitfor draw.layers 2
+# The Select menu: everything, nothing; greyed rows with nothing selected.
+key     ctrl-a
+waitfor draw.selected 1
+key     ctrl-d
+waitfor draw.selected 0
+tap     @Menu(104)
+wait    800
+screen  draw-select-menu
+tap     @PanelItem(0)
+waitfor draw.selected 1
+key     ctrl-shift-i
+waitfor draw.selected 0
+# The wand takes the line's colour; Delete erases it.
+tap     @Draw:Tool(Wand)
+waitfor draw.tool Wand
+run     tap 550 450
+waitfor draw.selected 1
+key     delete
+wait    800
+screen  draw-wand-erased
+key     ctrl-z
+key     ctrl-d
+waitfor draw.selected 0
+# Healing paints a spot away.
+tap     @Draw:Tool(Heal)
+waitfor draw.tool Heal
+run     tap 740 640 760 720
+wait    1500
+screen  draw-healed
+tap     @WinClose
+waitfor target Draw:SheetDrop
+tap     @Draw:SheetDrop
+waitfor view Home
+wait    800

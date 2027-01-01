@@ -1,0 +1,26 @@
+title   Gallery: two fingers zoom into a photo and pan it; a slide then pans instead of changing photo
+run     cam demo 40
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor target Cam(200) 10000
+wait    3000
+tap     @Cam(200)
+waitfor target Cam(108) 10000
+wait    1500
+run     multi 900 600 1020 600 -> 700 600 1220 600
+wait    1200
+run     gallery zoom
+expect  log gallery zoom 4.
+screen  gallery-zoomed 192 143 1536 831
+run     multi 960 600 -> 760 600
+wait    800
+expect  target Cam(108)
+expect  no log gallery: swipe
+run     multi 960 600 1850 300 -> 960 600 1000 580
+wait    1200
+run     gallery zoom
+expect  log gallery zoom 1.0x
+tap     @WinClose
+waitfor no running Gallery

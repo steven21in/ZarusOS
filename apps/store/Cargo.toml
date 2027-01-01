@@ -1,0 +1,42 @@
+[package]
+name = "store"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "zStore: apps for Zarus OS, and their updates"
+
+[lib]
+name = "storecore"
+path = "src/lib.rs"
+
+[[bin]]
+name = "store"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+fontdue = { version = "0.9", default-features = false, features = ["hashbrown"] }
+libm = "0.2"
+# The files of a large app come packed.
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+# What the system and its apps agree on.
+lzapp = { path = "../lzapp" }
+# Safe connections, as in apps/player.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = { version = "0.0.2-alpha", default-features = false, features = ["std", "tls12"] }
+webpki-roots = "1"
+zune-jpeg = { version = "0.4", default-features = false, features = ["x86"] }
+zune-png = { version = "0.4", default-features = false, features = ["sse"] }
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"
+opt-level = 1

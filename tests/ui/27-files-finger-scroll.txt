@@ -1,0 +1,32 @@
+# In a folder of its own: what other tests leave on the drive would move the rows.
+title   Files: a finger scroll eases the list along frame by frame and lands at the end
+run     open 0
+waitfor view Terminal
+type    cd /; mkdir Scroll; cd Scroll; clear
+key     ret
+type    mkdir F01 F02 F03 F04 F05 F06 F07 F08 F09 F10
+key     ret
+type    mkdir F11 F12 F13 F14 F15 F16 F17 F18 F19 F20
+key     ret
+type    mkdir F21 F22 F23 F24 F25 F26 F27 F28 F29 F30
+key     ret
+type    mkdir F31 F32 F33 F34 F35 F36 F37 F38 F39 F40
+key     ret
+type    cd /; clear
+key     ret
+wait    800
+run     uitest reset
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)
+wait    1500
+run     files cd Scroll
+wait    1500
+run     multi 960 900 -> 960 400
+wait    1200
+run     multi 960 900 -> 960 400
+wait    1500
+expect  view Files
+tap     @WinClose
+waitfor view Home

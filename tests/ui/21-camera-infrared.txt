@@ -1,0 +1,33 @@
+title   Camera app (pretend camera): the infrared picture fills the viewfinder, no picture of the last camera stays; maximised shows all settings at once
+run     cam learn off
+run     cam sim room
+run     open 1
+waitfor front Camera
+waitfor log "camera: pretend live view started" 20000
+# (A scenario before may have left it on Video.)
+tap     @Cam(1)
+wait    3000
+tap     @Cam(11)
+waitfor log "camera: pretend infrared live view started" 20000
+wait    1500
+mask    1400 0 520 60
+# The Gallery button shows the last photo, if a scenario before took one.
+mask    1376 318 82 62
+screen  infrared-window
+# Maximised (under the menu bar, the dock hidden): room for all settings at once
+# (last: the Camera opens maximised from here on).
+tap     @WinZoom
+wait    2500
+tap     @Cam(10)
+wait    2500
+expect  target Cam(20)
+expect  target Cam(53)
+expect  target Cam(60)
+expect  no target Cam(75)
+tap     @Cam(11)
+wait    2500
+mask    1568 124 82 62
+mask    1400 0 520 60
+screen  infrared-full
+run     cam sim off
+run     cam learn on

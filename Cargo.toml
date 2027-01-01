@@ -1,0 +1,59 @@
+[package]
+name = "kernel"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "A from-scratch Rust operating system for the Microsoft Surface Go (1st gen)"
+
+[[bin]]
+name = "kernel"
+test = false
+bench = false
+
+[features]
+default = []
+# The network console for development (src/net.rs): a PC on the cable sees the log, types
+# commands and sends updates, with no password. tools/zarus.py and the UI tests need it.
+dev-console = []
+# Deliberately crash after booting, to test the crash screen.
+crash-demo = []
+# Fake touch taps on the keyboard (for testing the UI in QEMU, which has no touchscreen).
+ui-demo = []
+# Sample Wi-Fi and Bluetooth data and a tour of their windows (QEMU has neither chip).
+net-demo = []
+
+[dependencies]
+uefi = { version = "0.41.0", default-features = false }
+x86_64 = "0.15.5"
+spin = "0.12.3"
+noto-sans-mono-bitmap = { version = "0.4.0", default-features = false, features = ["regular", "bold", "size_16", "size_24", "size_32", "unicode_ranges_default"] }
+linked_list_allocator = "0.10.6"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+zune-jpeg = { version = "0.4", default-features = false }
+# What the on-screen keyboards learn (src/typing.rs keeps it).
+words = { path = "apps/words" }
+# What the system and its own apps agree on.
+lzapp = { path = "apps/lzapp" }
+# Pictures, film, dates and the private album's lock, which its apps use too.
+lzcommon = { path = "apps/common" }
+# zStore's signed list of apps (src/store.rs).
+zlist = { path = "apps/zlist" }
+
+[patch.crates-io]
+cpufeatures = { path = "vendor/cpufeatures" }
+
+[profile.dev]
+panic = "abort"
+
+# The kernel for size (5.8 MB instead of 8.2; drawing takes about as long, timed on a PC,
+# 2026-12-31), the libraries for speed. Work on every pixel or byte of something big
+# belongs in a library (apps/common): `#[optimize(speed)]` in the kernel changed nothing.
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = "line-tables-only"
+
+[profile.release.package."*"]
+opt-level = 3

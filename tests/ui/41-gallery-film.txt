@@ -1,0 +1,87 @@
+title   Gallery: an animated GIF and a highlight video, made from photos
+run     cam demo 20
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 20 10000
+tap     @Cam(109)
+tap     @Cam(200)
+tap     @Cam(201)
+tap     @Cam(202)
+waitfor gallery.selected 3
+tap     @Cam(176)
+waitfor gallery.page film
+waitfor gallery.film 3 10000
+wait    1500
+mask    208 223 1504 670                # what it will look like, playing
+screen  gallery-gif 192 143 1536 831
+# Fast, large, there and back; then saved, and it plays by itself.
+tap     @Cam(150)
+tap     @Cam(151)
+tap     @Cam(152)
+tap     @Cam(148)
+waitfor gallery.open IMG_0021.GIF 30000
+waitfor gallery.playing true 10000
+tap     @Cam(106)
+waitfor gallery.playing false
+wait    500
+mask    340 150 700 70                  # the time it was made
+mask    208 223 1504 600                # one of its pictures
+screen  gallery-gif-held 192 143 1536 831
+key     spc
+waitfor gallery.playing true
+key     left
+key     esc
+waitfor gallery.page photos
+waitfor gallery.items 21 10000
+mask    none
+key     ctrl-f
+waitfor target Set(902)                 # the search box
+wait    400
+type    0021
+key     ret
+waitfor gallery.page search
+expect  gallery.items 1
+wait    1500
+screen  gallery-gif-badge 192 143 1536 500
+key     esc
+waitfor gallery.page photos
+# A story as a video: only looked at.
+tap     @Cam(121)
+waitfor gallery.page albums
+tap     @Cam(62001)
+waitfor gallery.page stories
+wait    1000
+tap     @Cam(64001)
+waitfor gallery.page film
+waitfor gallery.film 6 10000
+wait    1500
+mask    208 223 1504 670
+screen  gallery-video 192 143 1536 831
+key     esc
+waitfor gallery.page stories
+tap     @Cam(120)
+waitfor gallery.page photos
+# Two photos, quick, square, without a title: saved.
+tap     @Cam(109)
+tap     @Cam(201)
+tap     @Cam(202)
+waitfor gallery.selected 2
+tap     @Cam(177)
+waitfor gallery.page film
+waitfor gallery.film 2 10000
+tap     @Cam(150)
+tap     @Cam(151)
+tap     @Cam(152)
+key     ret
+waitfor gallery.open VID_0022.AVI 90000
+waitfor gallery.loaded true 10000
+expect  gallery.playing false
+tap     @Cam(106)
+waitfor gallery.playing true
+key     left
+key     esc
+waitfor gallery.page photos
+tap     @WinClose
+run     cam demo 0

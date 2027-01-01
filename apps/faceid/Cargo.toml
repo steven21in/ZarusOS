@@ -1,0 +1,22 @@
+[package]
+name = "faceid"
+version = "0.1.0"
+edition = "2024"
+description = "Face ID's two networks, a program of its own"
+
+[[bin]]
+name = "faceid"
+path = "src/main.rs"
+test = false
+bench = false
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"

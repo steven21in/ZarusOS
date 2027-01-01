@@ -1,0 +1,128 @@
+title   Files: its menu, Rename, delete and undo, for good only when asked, cut and paste, split view, tabs, the Recycle Bin
+run     open 0
+waitfor view Terminal
+type    cd /; mkdir Filing; cd Filing; mkdir One Two; clear
+key     ret
+type    echo first > a.txt; echo second > b.txt; echo third > c.txt; clear
+key     ret
+wait    1000
+run     uitest reset
+run     bin empty
+run     files zoom 100
+run     files grid
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)                      # the drive
+wait    1000
+run     files cd Filing
+waitfor target Exp(4) 8000
+expect  no target Exp(5)                # One, Two, a, b, c
+wait    800
+screen  files-folder 192 62 1536 850
+# The menu of a file; Esc closes it and leaves the file selected.
+rclick  @Exp(2)
+waitfor target PanelItem(7)
+wait    500
+screen  files-menu 192 62 1536 850
+key     esc
+waitfor no target PanelItem(7)
+# Rename: the name is selected, typing replaces it.
+key     f2
+waitfor target Exp(5002)
+type    d
+wait    800
+screen  files-rename 192 62 1536 850
+key     ret
+waitfor no target Exp(5002)
+wait    800
+screen  files-renamed 192 62 1536 850
+# Delete goes to the bin, Ctrl+Z brings it back.
+tap     @Exp(3)
+wait    400
+key     delete
+waitfor no target Exp(4) 8000
+key     ctrl-z
+waitfor target Exp(4) 8000
+# For good: only after the question.
+wait    500
+tap     @Exp(3)
+wait    400
+key     shift-delete
+waitfor target PanelItem(1)
+key     esc
+wait    500
+expect  target Exp(4)
+key     shift-delete
+wait    600
+tap     @PanelItem(1)
+waitfor no target Exp(4) 8000
+# Cut, and paste in another folder.
+wait    500
+tap     @Exp(2)
+wait    400
+key     ctrl-x
+wait    400
+tap     @Exp(0)
+waitfor no target Exp(0) 8000
+key     ctrl-v
+waitfor target Exp(0) 8000
+expect  no target Exp(1)
+wait    4500
+screen  files-pasted 192 62 1536 850
+key     backspace                       # (nothing selected: back)
+waitfor target Exp(2) 8000
+expect  no target Exp(3)
+# Split view: a file goes to the other side.
+key     ctrl-backslash
+waitfor target Exp(1013) 8000
+wait    800
+tap     @Exp(0)
+waitfor target Exp(0) 8000
+wait    800
+key     f6
+wait    5500
+screen  files-split 192 62 1536 850
+key     ctrl-backslash
+waitfor no target Exp(1013) 8000
+# Tabs.
+key     ctrl-t
+waitfor target Exp(3102) 8000
+wait    800
+screen  files-tabs 192 62 1536 850
+key     ctrl-w
+waitfor no target Exp(3102) 8000
+# The bin.
+run     files cd Filing
+wait    500
+key     ctrl-a
+key     delete
+waitfor no target Exp(0) 8000
+tap     @Exp(1198)
+waitfor target Exp(1007) 8000
+wait    4500
+tap     @Exp(1007)
+wait    600
+screen  files-bin-question 192 62 1536 850
+tap     @PanelItem(1)
+waitfor no target Exp(1007) 8000
+wait    800
+screen  files-bin-empty 192 62 1536 850
+# Closed behind another app to free memory, it comes back where it was.
+tap     @Exp(1200)
+wait    900
+run     files cd Filing
+waitfor target Exp(1402) 8000
+tap     @Dock:Settings
+waitfor view Settings
+wait    800
+run     mem close
+waitfor log "closed Files for its"
+expect  running Files
+tap     @Dock:Files
+waitfor view Files
+waitfor target Exp(1402) 8000           # This PC > the drive > Filing
+tap     @WinClose
+waitfor view Settings
+tap     @WinClose
+waitfor view Home

@@ -1,0 +1,31 @@
+[package]
+name = "updater"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Fetches new versions of Zarus OS for the kernel"
+
+[[bin]]
+name = "updater"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+libm = "0.2"
+# Safe connections, as in apps/player and apps/store.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = { version = "0.0.2-alpha", default-features = false, features = ["std", "tls12"] }
+webpki-roots = "1"
+
+[workspace]
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+lto = true
+codegen-units = 1
+
+[profile.dev]
+panic = "abort"
+opt-level = 1

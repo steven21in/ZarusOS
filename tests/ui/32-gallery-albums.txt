@@ -1,0 +1,84 @@
+title   Gallery by day, with albums, favourites, moving, copying and details
+# (Made-up photos in a folder of their own: never the person's.)
+run     cam demo 20
+tap     @Menu(1)
+waitfor menu Applications
+tap     @PanelItem:Gallery
+waitfor front Gallery
+waitfor gallery.items 20 10000
+wait    2500                             # the small pictures
+# One photo: its heart, its details.
+tap     @Cam(201)
+waitfor gallery.open IMG_0019.PNG
+waitfor gallery.loaded true
+tap     @Cam(124)
+waitfor gallery.favourites 1
+tap     @Cam(123)
+wait    1200
+screen  gallery-details 192 143 1536 831
+tap     @Cam(123)
+tap     @Cam(102)
+waitfor gallery.open null
+# Two photos into a new album.
+tap     @Cam(109)
+waitfor target Cam(110)
+tap     @Cam(201)
+tap     @Cam(202)
+waitfor gallery.selected 2
+tap     @Cam(126)
+waitfor gallery.page send
+tap     @Cam(128)
+waitfor target Set(902)                 # the name's box
+wait    500
+type    Holiday
+key     ret
+waitfor gallery.albums 2 10000
+waitfor gallery.page photos
+expect  gallery.items 20
+expect  gallery.favourites 1
+tap     @Cam(121)
+waitfor gallery.page albums
+wait    1500
+screen  gallery-albums 192 143 1536 831
+key     right                            # the camera's album
+key     right
+key     ret
+waitfor gallery.page Holiday
+expect  gallery.items 2
+wait    800
+screen  gallery-album 192 143 1536 831
+key     esc
+waitfor gallery.page albums
+# A copy of one into it.
+tap     @Cam(120)
+waitfor gallery.page photos
+tap     @Cam(203)
+waitfor gallery.open IMG_0017.PNG
+tap     @Cam(127)
+waitfor gallery.page send
+tap     @Cam(62001)
+waitfor gallery.items 21 10000
+# Favourites: the heart went along when its photo moved.
+tap     @Cam(122)
+waitfor gallery.page favourites
+expect  gallery.items 1
+tap     @Cam(200)
+waitfor gallery.open IMG_0019.PNG
+tap     @Cam(124)                        # none any more; the photo stays until one goes back
+waitfor gallery.favourites 0
+expect  gallery.open IMG_0019.PNG
+key     esc
+waitfor gallery.items 0
+wait    500
+screen  gallery-no-favourites 192 143 1536 831
+# Delete from two albums at once, and undo.
+tap     @Cam(120)
+waitfor gallery.items 21
+key     ctrl-a
+waitfor gallery.selected 21
+key     delete
+waitfor gallery.items 0 20000
+key     ctrl-z
+waitfor gallery.items 21 20000
+tap     @WinClose
+run     cam demo 0

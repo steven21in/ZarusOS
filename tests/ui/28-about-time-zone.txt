@@ -1,0 +1,37 @@
+title   Settings > About: what's new, time zones by place and by offset, calendar with a day picked
+tap     @Dock:Settings
+waitfor view Settings
+tap     @Set(8)                          # About
+wait    500
+expect  target Set(20735)                # Update: how updates come
+tap     @Set(20001)                      # Software
+wait    500
+expect  target Set(20640)                # What's new: the versions
+tap     @Set(20004)                      # Date & time
+wait    500
+tap     @Set(20646)                      # by GMT offset
+wait    500
+expect  target Set(20101)
+tap     @Set(20645)                      # by place again
+wait    500
+tap     @Set(20101)                      # a place
+wait    500
+tap     @Set(20654)                      # the time by hand, not from the internet
+wait    500
+tap     @Set(20005)                      # Calendar
+wait    500
+tap     @Set(20650)                      # the month before
+wait    500
+tap     @Set(20670)                      # its 10th
+wait    500
+expect  target Set(20653)                # can be set as the date
+tap     @Set(20651)                      # this month: nothing picked
+wait    500
+expect  no target Set(20653)
+tap     @Set(20004)
+wait    500
+tap     @Set(20000)
+wait    500
+run     clock forget                     # or files saved by later tests get the wrong time
+tap     @WinClose
+waitfor view Home

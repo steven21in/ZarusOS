@@ -1,0 +1,8 @@
+title   iPad gestures: four fingers pinching go to the desktop, four sliding up open the app switcher
+tap     @Dock:Settings
+waitfor view Settings
+run     multi 600 400 1200 400 600 800 1200 800 -> 850 550 950 550 850 650 950 650
+waitfor view Home
+expect  running Settings
+run     multi 700 900 900 900 1100 900 1300 900 -> 700 500 900 500 1100 500 1300 500
+waitfor menu switcher

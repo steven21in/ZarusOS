@@ -1,0 +1,37 @@
+title   Camera learning (pretend camera): Smart tune settles in the dark, photos are merged and learnt from, suggestions can be used
+run     cam learn forget
+run     cam learn on
+run     cam sim dark
+run     open 1
+waitfor front Camera
+waitfor log "camera learning: settled" 40000
+expect  target Cam(90)
+wait    1500
+# The picture is noise, and the first frames' settings differ a little: only the panel.
+mask    0 0 1356 1200
+mask    1356 0 564 62
+screen  learn-panel 1356 200 360 770
+tap     @Cam(3)
+waitfor log "teaches Kept" 30000
+expect  log "frames merged and cleaned"
+# Brightness up by hand, one photo, then Smart tune off and Reset: it is suggested.
+tap     @Cam(76)
+wait    600
+tap     1640 647
+wait    800
+tap     @Cam(3)
+waitfor log "teaches Chosen" 30000
+tap     @Cam(75)
+wait    600
+tap     @Cam(90)
+wait    800
+tap     @Cam(76)
+wait    600
+tap     @Cam(60)
+waitfor target Cam(91) 20000
+expect  target Cam(92)
+tap     @Cam(91)
+wait    1500
+expect  log "camera learning: used"
+expect  no target Cam(91)
+run     cam sim off

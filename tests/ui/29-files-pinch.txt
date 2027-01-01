@@ -1,0 +1,20 @@
+# Runs after 23 (needs its folders F01-F40 on the drive).
+title   Files: two fingers spreading make the icons bigger; pinching makes them smaller
+run     files zoom 100
+tap     @Dock:Files
+waitfor view Files
+wait    800
+tap     @Exp(1200)
+wait    1500
+run     multi 900 500 1100 500 -> 750 500 1250 500
+wait    1500
+run     files zoom
+expect  log files zoom 250%
+run     multi 700 500 1880 1000 -> 900 500 960 520
+wait    1500
+run     files zoom
+expect  log files zoom 60%
+expect  view Files
+run     files zoom 100
+tap     @WinClose
+waitfor view Home

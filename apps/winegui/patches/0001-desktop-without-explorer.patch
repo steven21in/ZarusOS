@@ -1,0 +1,11 @@
+--- a/dlls/win32u/winstation.c	2026-12-15 16:33:03.035887943 +0000
++++ b/dlls/win32u/winstation.c	2026-12-15 16:33:03.037604233 +0000
+@@ -437,7 +437,7 @@
+ 
+     SERVER_START_REQ( get_desktop_window )
+     {
+-        req->force = is_service;
++        req->force = 1;  /* Zarus OS: no explorer.exe; the window server makes the desktop window */
+         if (!wine_server_call( req ))
+         {
+             thread_info->top_window = reply->top_window;

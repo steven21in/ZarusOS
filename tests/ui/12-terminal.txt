@@ -1,0 +1,38 @@
+title   The Terminal has folders, pipes, history and shows only its own output
+run     open 0
+waitfor view Terminal
+type    cd /; clear
+key     ret
+type    mkdir -p Test/Notes; cd Test
+key     ret
+type    seq 1 20 > n.txt; echo hello >> n.txt
+key     ret
+type    cat n.txt | grep l | tr a-z A-Z
+key     ret
+wait    500
+expect  log HELLO
+type    ls No
+key     tab                             # finishes "Notes/"
+key     home
+key     ctrl-e
+key     ret
+type    cp n.txt Notes; ls Notes *.txt
+key     ret
+type    rm /EFI                         # refused: the system needs it
+key     ret
+wait    500
+expect  log Permission denied
+type    grpe x || echo no
+key     ret
+type    sleep 60
+key     ret
+wait    300
+key     ctrl-c                          # stops it
+run     notify Test: not in the Terminal
+wait    7000                            # the notification has gone again
+type    cat n.txt | wc -l; pwd
+key     ret
+wait    800
+screen  terminal
+type    cd /; rm -r Test
+key     ret
