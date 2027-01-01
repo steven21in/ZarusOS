@@ -1156,6 +1156,9 @@ pub fn install_setup(path: &str, name: Option<&str>, say: &dyn Fn(&str)) -> Resu
     if !crate::nt::wow64::is_pe32(&data) && !data.starts_with(b"MZ") {
         return Err(String::from("this isn't a Windows program"));
     }
+    if !crate::store::wine_there() {
+        return Err(String::from("Setup programs need an add-on: get \"Windows programs\" in zStore, then try again."));
+    }
     let kind = setup_kind(&data).ok_or("this .exe isn't a setup program this OS can run silently yet (NSIS and Inno Setup can)")?;
     let file = path.rsplit('\\').next().unwrap_or(path);
     let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);

@@ -300,8 +300,12 @@ impl App {
                 let Some(i) = self.item(n).cloned() else { return };
                 if i.can_update() || i.can_install() {
                     self.errors.remove(&i.id);
+                    if !i.needs.is_empty() {
+                        self.errors.remove(&i.needs);
+                        self.fetch.want_app(&i.needs);
+                    }
                     self.fetch.want_app(&i.id);
-                } else if !i.here.is_empty() {
+                } else if !i.here.is_empty() && !i.addon {
                     host.open(&i.id);
                 }
             }
@@ -655,6 +659,12 @@ impl App {
         let x = if self.find_hit(x, y) == a { x } else { r.x + 5 };
         self.down(host, 0, x, y, false);
         self.up(host, 0);
+    }
+
+    /// `a` as if it had been tapped, on screen or not.
+    #[cfg(test)]
+    pub fn act_for_test(&mut self, host: &mut dyn Host, a: Act) {
+        self.act(host, a);
     }
 
     /// Why something didn't work.

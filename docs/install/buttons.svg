@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 370" width="980" height="370" role="img" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Which buttons to hold: Volume Up for the Surface's settings, Volume Down for the USB stick</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151B3E"/><stop offset=".6" stop-color="#5A3573"/><stop offset="1" stop-color="#E07A4E"/></linearGradient></defs>
+<rect width="980" height="370" rx="18" fill="#141826"/>
+<rect x="20" y="20" width="460" height="330" rx="14" fill="#222638" />
+<text x="250" y="58" font-size="22" fill="#F2F4FA" text-anchor="middle" font-weight="700">To the Surface's settings</text>
+<rect x="100" y="130" width="300" height="170" rx="16" fill="#3A4056" />
+<rect x="114" y="144" width="272" height="142" rx="5" fill="url(#g)" />
+<rect x="124" y="121" width="34" height="9" rx="4" fill="#FF9F0A" />
+<rect x="176" y="121" width="34" height="9" rx="4" fill="#0A84FF" />
+<rect x="212" y="121" width="34" height="9" rx="4" fill="#5A6078" />
+<text x="141" y="108" font-size="15" fill="#FF9F0A" text-anchor="middle" font-weight="700">Power</text>
+<text x="193" y="108" font-size="15" fill="#0A84FF" text-anchor="start" font-weight="700">Volume up</text>
+<text x="250" y="220" font-size="19" fill="#fff" text-anchor="middle" font-weight="700">Surface settings</text>
+<text x="250" y="330" font-size="16" fill="#A9B0C4" text-anchor="middle">Hold Volume Up, press Power, let go at the logo</text>
+<rect x="500" y="20" width="460" height="330" rx="14" fill="#222638" />
+<text x="730" y="58" font-size="22" fill="#F2F4FA" text-anchor="middle" font-weight="700">To the USB stick</text>
+<rect x="556" y="130" width="300" height="170" rx="16" fill="#3A4056" />
+<rect x="570" y="144" width="272" height="142" rx="5" fill="url(#g)" />
+<rect x="580" y="121" width="34" height="9" rx="4" fill="#FF9F0A" />
+<rect x="632" y="121" width="34" height="9" rx="4" fill="#5A6078" />
+<rect x="668" y="121" width="34" height="9" rx="4" fill="#0A84FF" />
+<text x="597" y="108" font-size="15" fill="#FF9F0A" text-anchor="middle" font-weight="700">Power</text>
+<text x="704" y="108" font-size="15" fill="#0A84FF" text-anchor="start" font-weight="700">Volume down</text>
+<text x="706" y="220" font-size="19" fill="#fff" text-anchor="middle" font-weight="700">Starts from the stick</text>
+<text x="730" y="330" font-size="16" fill="#A9B0C4" text-anchor="middle">Hold Volume Down, press Power, let go at the logo</text>
+<rect x="856" y="204" width="26" height="20" rx="3" fill="#C9CEDB" />
+<rect x="880" y="196" width="70" height="36" rx="8" fill="#0A84FF" />
+<rect x="862" y="209" width="5" height="4" rx="1" fill="#141826" />
+<rect x="862" y="216" width="5" height="4" rx="1" fill="#141826" />
+
+</svg>

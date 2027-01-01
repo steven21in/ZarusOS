@@ -397,6 +397,10 @@ fn begin(s: &mut Sheet) {
     if s.name.trim().is_empty() {
         return;
     }
+    if s.setup && !storeapp::wine_or_offer() {
+        s.phase = Phase::Failed(String::from("It needs the add-on \"Windows programs\" from zStore."));
+        return;
+    }
     s.phase = Phase::Working(0, 0);
     let (path, name) = (s.path.clone(), String::from(s.name.trim()));
     // A setup program names itself ("Hello Test") unless the name was changed here.

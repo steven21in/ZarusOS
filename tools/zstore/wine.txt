@@ -1,0 +1,13 @@
+name Windows programs
+by Zarus OS
+line An add-on to run programs made for Windows
+about Zarus OS runs on its own. Add this if you want programs from Windows as well: open their setup program or .exe in Files.
+about It is Wine, with our 3D driver. Many smaller programs work, such as KeePass. Large ones, and games with copy protection, often don't.
+about Each program is kept to a folder of its own, and asks before it may use your files or the internet.
+about Daybreak needs it too: zStore brings it along.
+system 0.7
+licence LGPL 2.1 (Wine), MIT (3D driver)
+code https://github.com/steven21in/ZarusOS
+uses only what you allow each program
+internet only if you allow it for a program
+news The first version in zStore: Wine 9.0

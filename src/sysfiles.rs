@@ -72,14 +72,18 @@ pub const SETTINGS: usize = 32;
 pub const UPDATER: usize = 33;
 /// The cameras' driver, a program (apps/camdrv, asked by user/camprog.rs).
 pub const CAMDRV: usize = 34;
+/// Wine's DLLs, for Windows programs: the first of them stands for all. People get them from
+/// zStore (store.rs `wine_dir`); a system set up from a PC may have its own.
+pub const WINE: usize = 35;
 /// Files that may be missing without anything being wrong (threat lists before the
-/// first `zarus.py feeds`; certificates before the PC's tools know them).
-pub const OPTIONAL: [usize; 20] = [THREATIP, THREATDN, CACERTS, MALHASH, LOCALCA, RULES, CHIME, BROWSER, EDITOR, CODEROOT, PLAYER, WORDS, GALLERY, SCANNER, FACEID, STORE, FILES, SETTINGS, UPDATER, CAMDRV];
-pub const NAMES: [&str; 35] = ["ANIM.BIN", "WIFIFW.BIN", "WIFIBRD2.BIN", "WIFIBRD.BIN", "BTPATCH.BIN", "BTNVM.BIN", "MSVCRT.DLL", "HELLO.EXE", "CTEST.EXE", "USER32.DLL", "WINTEST.EXE", "TRACKERS.TXT", "THREATIP.TXT", "THREATDN.TXT", "CXXTEST.EXE", "SEHTEST.EXE", "CACERTS.PEM", "MALHASH.BIN", "LOCALCA.PEM", "RULES.BIN", "DRAW.EXE", "CHIME.WAV", "BROWSER.EXE", "EDITOR.EXE", "CODEROOT.BIN", "PLAYER.EXE", "WORDS.BIN", "GALLERY.EXE", "SCANNER.EXE", "FACEID.EXE", "STORE.EXE", "FILES.EXE", "SETTINGS.EXE", "UPDATER.EXE", "CAMDRV.EXE"];
+/// first `zarus.py feeds`; certificates before the PC's tools know them; the test programs,
+/// which the image for everybody comes without).
+pub const OPTIONAL: [usize; 26] = [HELLO, CTEST, WINTEST, CXXTEST, SEHTEST, THREATIP, THREATDN, CACERTS, MALHASH, LOCALCA, RULES, CHIME, BROWSER, EDITOR, CODEROOT, PLAYER, WORDS, GALLERY, SCANNER, FACEID, STORE, FILES, SETTINGS, UPDATER, CAMDRV, WINE];
+pub const NAMES: [&str; 36] = ["ANIM.BIN", "WIFIFW.BIN", "WIFIBRD2.BIN", "WIFIBRD.BIN", "BTPATCH.BIN", "BTNVM.BIN", "MSVCRT.DLL", "HELLO.EXE", "CTEST.EXE", "USER32.DLL", "WINTEST.EXE", "TRACKERS.TXT", "THREATIP.TXT", "THREATDN.TXT", "CXXTEST.EXE", "SEHTEST.EXE", "CACERTS.PEM", "MALHASH.BIN", "LOCALCA.PEM", "RULES.BIN", "DRAW.EXE", "CHIME.WAV", "BROWSER.EXE", "EDITOR.EXE", "CODEROOT.BIN", "PLAYER.EXE", "WORDS.BIN", "GALLERY.EXE", "SCANNER.EXE", "FACEID.EXE", "STORE.EXE", "FILES.EXE", "SETTINGS.EXE", "UPDATER.EXE", "CAMDRV.EXE", "WINE\\NTDLL.DLL"];
 
 /// Programs: nothing needs them before someone opens one. Most of the folder's size, and
 /// the test programs are never read at all.
-const LATER: [usize; 19] = [MSVCRT, HELLO, CTEST, USER32, WINTEST, CXXTEST, SEHTEST, DRAW, BROWSER, EDITOR, PLAYER, GALLERY, SCANNER, FACEID, STORE, FILES, SETTINGS, UPDATER, CAMDRV];
+const LATER: [usize; 20] = [MSVCRT, HELLO, CTEST, USER32, WINTEST, CXXTEST, SEHTEST, DRAW, BROWSER, EDITOR, PLAYER, GALLERY, SCANNER, FACEID, STORE, FILES, SETTINGS, UPDATER, CAMDRV, WINE];
 
 /// Where file `k` is in memory (0: not read), and how long it is (0: there is none).
 static ADDR: [AtomicU64; NAMES.len()] = [const { AtomicU64::new(0) }; NAMES.len()];
@@ -314,6 +318,7 @@ pub fn info() {
         }
     }
     // Wine's DLLs are read from the stick when a program needs them, not at start-up.
+    let dir = crate::store::wine_dir();
     let wine = crate::fat::stick_volume().ok().and_then(|v| {
         let count = |path: &str| -> Option<(usize, u64)> {
             let (_, e) = v.lookup(path).ok()?;
@@ -321,12 +326,12 @@ pub fn info() {
             let files: alloc::vec::Vec<_> = list.iter().filter(|e| !e.is_dir).collect();
             Some((files.len(), files.iter().map(|e| e.size as u64).sum()))
         };
-        let (a, sa) = count("ZARUS\\WINE")?;
-        let (b, sb) = count("ZARUS\\WINE\\NLS").unwrap_or((0, 0));
+        let (a, sa) = count(&dir)?;
+        let (b, sb) = count(&alloc::format!("{dir}\\NLS")).unwrap_or((0, 0));
         Some((a + b, sa + sb))
     });
     match wine {
-        Some((n, size)) => crate::println!("  \\{DIR}\\WINE: {n} files, {} KiB (Wine's DLLs, for `wine NAME.EXE`)", size / 1024),
-        None => crate::println!("  \\{DIR}\\WINE: missing (run `zarus.py wine` on the PC, then cycle)"),
+        Some((n, size)) => crate::println!("  \\{dir}: {n} files, {} KiB (Wine's DLLs, for `wine NAME.EXE`)", size / 1024),
+        None => crate::println!("  Wine's DLLs: missing (Windows programs in zStore, or `zarus.py wine` on the PC, then cycle)"),
     }
 }

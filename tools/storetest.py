@@ -49,12 +49,15 @@ class Keys:
     def file(self, name):
         return os.path.join(self.dir, name)
 
-    def list(self, number, apps, by="everyday", key=None, url="https://github.com/x/draw.exe", id="draw"):
-        """A signed list. `apps`: (version, file, more lines); `key`: (number, name, by whom)."""
+    def list(self, number, apps, by="everyday", key=None, url="https://github.com/x/draw.exe", id="draw", others=()):
+        """A signed list. `apps`: (version, file, more lines); `key`: (number, name, by whom);
+        `others`: (id, name, version, its pack) of more apps."""
         body = f"number {number}\ndate 2026-12-30\n"
         for version, data, more in apps:
             what = data if isinstance(data, Pack) else f"file {url} {len(data)} {hashlib.sha256(data).hexdigest()}\n"
             body += f"app {id}\nname {id.capitalize()}\nversion {version}\n{what}interface 1\n{more}"
+        for other, name, version, pack in others:
+            body += f"app {other}\nname {name}\nversion {version}\n{pack}interface 1\n"
         path = self.file("body")
         with open(path, "w", newline="\n") as f:
             f.write(body)
@@ -615,6 +618,111 @@ def large(m):
     assert m.tree() == {}, m.tree()
 
 
+def addon(m):
+    """Wine as people get it: a Windows program asks for it, Daybreak brings it along, a program
+    runs on it, an update waits until that has ended, and it goes again when nothing needs it."""
+    for f in ("BROWSER.EXE", "WINE", "GPU"):
+        subprocess.run(["mdeltree", "-i", m.image, f"::/ZARUS/{f}"], capture_output=True)
+    small = os.path.join(ROOT, "apps", "winegui", "win32u.dll")
+    real = os.path.exists(os.path.join(zarus.WINE_DIR, "fonts"))
+    files = [(n, updatetest.read(f)) for n, f in zstore.files_of("wine")] if real else [("ntdll.dll", noise(3, 40_000)), ("NLS/locale.nls", noise(4, 9000)), ("win32u.dll", updatetest.read(small))]
+    newer = files + [("NEW.TXT", b"new")]
+    at = f"http://10.0.2.2:{WEB}"
+    one, two, big = Pack.of(files, f"{at}/w1.pack"), Pack.of(newer, f"{at}/w2.pack"), Pack.of(browser(1), f"{at}/d.pack")
+
+    said = "".join(ln + "\n" for ln in zstore.lines_of("wine", m.out) if not ln.startswith("name "))
+
+    def both(number, version, pack):
+        """A list with the add-on, described as in zStore, and Daybreak."""
+        return m.keys.list(number, [("1.0.0", big, "")], id="daybreak", others=[("wine", "Windows programs", version, pack + said)])
+
+    Web.files = {"/list.txt": both(5, "9.0", one), "/w1.pack": one.packed, "/w2.pack": two.packed, "/d.pack": big.packed}
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", WEB), Web)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    hello = updatetest.read(os.path.join(ROOT, "apps", "bin", "hello.exe"))
+    # (As far as the system looks at it here, a 32-bit program.)
+    pe = int.from_bytes(hello[0x3C:0x40], "little")
+    m.put("OLD32.EXE", hello[:pe + 4] + b"\x4C\x01" + hello[pe + 6:pe + 24] + b"\x0B\x01" + hello[pe + 26:])
+    m.put("HI.EXE", hello)
+    # (Its "spin" lasts two seconds; this one's goes on until somebody ends it.)
+    assert hello.count(b"\xD0\x07\0\0") == 1, "hello.exe's two seconds aren't found"
+    m.put("LONG.EXE", hello.replace(b"\xD0\x07\0\0", b"\0\0\0\x10"))
+    m.on()
+
+    def until(what, limit=60, **facts):
+        end = time.time() + limit
+        while any(m.link.state().get("store", {}).get(k) != v for k, v in facts.items()):
+            assert time.time() < end, f"{what}: {m.link.state().get('store')}"
+            time.sleep(0.3)
+
+    def tap(name):
+        x, y = uitest.find_target(m.link.state(), name)
+        m.link.run(f"tap {x} {y}")
+
+    def shot(name):
+        time.sleep(1)
+        m.qemu.screenshot(os.path.join(m.out, "tmp.ppm")).save_png(os.path.join(m.out, name + ".png"))
+
+    # A Windows program that needs it: the question, and its page.
+    m.says("win OLD32.EXE", "needs an add-on to run")
+    time.sleep(1.5)
+    shot("offer")
+    tap("@PanelItem(1)")
+    until("the question doesn't open its page", page="wine", checking="0")
+    shot("page")
+    # Daybreak brings it along.
+    m.link.run("store page daybreak")
+    until("the page doesn't open", page="daybreak", checking="0")
+    shot("daybreak")
+    tap("@Store:Main(0)")
+    m.wait("Windows programs 9.0 installed", 240)
+    m.wait("Daybreak 1.0.0 installed", 90)
+    until("still busy", busy="0")
+    m.says("store remove wine", "Daybreak needs it")
+    m.link.run("store page wine")
+    until("the page doesn't open", page="wine", checking="0")
+    shot("installed")
+    m.says("store remove daybreak", "was removed")
+    if real:
+        m.says("wine HI.EXE", "Hello", 120)
+    Web.files["/list.txt"], Web.sent = both(6, "9.0.1", two), 0
+    m.link.run("uitest reset")
+    m.link.run("store page wine")
+    tree = lambda version, files: {f"wine-{version}/{n}".lower(): hashlib.sha256(d).hexdigest() for n, d in files}  # noqa: E731
+    time.sleep(6)
+    m.off()
+    m.sound()
+    assert {k.lower(): v for k, v in m.tree().items()} == tree("9.0", files), sorted(m.tree())
+    m.on()
+    if real:
+        # One that doesn't end by itself: the update comes, and waits until it has.
+        m.link.run("wine -b LONG.EXE spin")
+        time.sleep(8)
+    m.link.run("store page wine")
+    until("the page doesn't open", page="wine", checking="0", updates="1")
+    shot("update")
+    tap("@Store:Main(1)")
+    m.wait("Windows programs 9.0.1 installed", 120)
+    assert Web.sent < 300_000, "files that were here came again"
+    if real:
+        m.wait("Windows programs is open: its files come together")
+        m.says("store remove wine", "Close the Windows programs")
+        m.says("win kill LONG.EXE", "ending ")
+        time.sleep(7)
+        m.says("wine HI.EXE", "Windows programs 9.0.1 is together", 120)
+        m.says("wine HI.EXE", "Hello", 120)
+        time.sleep(7)
+    m.off()
+    m.sound()
+    assert {k.lower(): v for k, v in m.tree().items()} == tree("9.0.1", newer), sorted(m.tree())
+    m.on()
+    m.says("store remove wine", "was removed", 90)
+    m.says("win OLD32.EXE", "needs an add-on to run")
+    m.off()
+    m.sound()
+    assert m.tree() == {}, sorted(m.tree())
+
+
 def moved(m):
     """The plug is pulled while an update of a large app takes over the files that didn't
     change: afterwards it starts whole, and none of them came again."""
@@ -722,7 +830,7 @@ def engine(m):
     assert m.tree() == {}, m.tree()
 
 
-CASES = {"engine": engine, "media": media, "fuller": fuller, "large": large, "moved": moved, "editor": editor, "checks": checks, "cut": cut, "window": window, "programs": programs}
+CASES = {"addon": addon, "engine": engine, "media": media, "fuller": fuller, "large": large, "moved": moved, "editor": editor, "checks": checks, "cut": cut, "window": window, "programs": programs}
 
 
 if not BROWSER:

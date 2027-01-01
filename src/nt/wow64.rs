@@ -91,7 +91,7 @@ fn private(pml4: u64, size: u64) -> Option<u64> {
 /// Map the 32-bit ntdll (WINE\I386\ntdll.dll) and tell both ntdlls about it through
 /// their LdrSystemDllInitBlock. `nt64` = the 64-bit ntdll's exports.
 pub fn map_ntdll32(pml4: u64, nt64: &BTreeMap<String, u64>) -> Result<(), String> {
-    let path = alloc::format!("{}\\I386\\ntdll.dll", files::WINE_DIR);
+    let path = alloc::format!("{}\\I386\\ntdll.dll", files::wine_dir());
     let data = crate::user::files::read_file(&path).ok().flatten().ok_or_else(|| alloc::format!("{path} isn't on the stick (run `zarus.py wine` again)"))?;
     let size = {
         let pe = u32::from_le_bytes(data[0x3C..0x40].try_into().unwrap()) as usize;

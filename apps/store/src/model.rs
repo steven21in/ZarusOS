@@ -27,6 +27,10 @@ pub struct Item {
     pub shots: Vec<Shot>,
     /// Why the listed version can't be installed here.
     pub obstacle: String,
+    /// Not an app: there is nothing to open.
+    pub addon: bool,
+    /// The id of what has to be installed first ("": nothing).
+    pub needs: String,
     /// The version there is ("": none), whether the listed one is newer, when it came from
     /// here, and which one "back" leads to.
     pub here: String,
@@ -97,6 +101,8 @@ pub fn read(t: &str) -> Apps {
             "internet" => i.internet = v.into(),
             "news" => i.news.push(v.into()),
             "obstacle" => i.obstacle = v.into(),
+            "addon" => i.addon = v == "1",
+            "needs" => i.needs = v.into(),
             "here" => i.here = v.into(),
             "newer" => i.newer = v == "1",
             "when" => i.when = v.into(),

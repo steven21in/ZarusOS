@@ -14,6 +14,10 @@ r"""zStore from the owner's PC: its keys, and putting a version of an app on its
     python tools/zstore.py check --store C:\dev\zstore
         would Zarus OS take the list as it is?
 
+    python tools/zstore.py release wine --store C:\dev\zstore
+        the add-on "Windows programs": Wine from target/wine (`zarus.py wine`) and our 3D driver.
+        Its version is WINE_VERSION in tools/zarus.py; Wine's source code goes beside it.
+
 What zStore says about an app is in tools/zstore/APP.txt, its pictures in tools/zstore/APP/.
 Keys never leave these two files: they aren't shown, and nothing here sends them anywhere.
 """
@@ -45,10 +49,17 @@ APPS = {
     # `cargo build --release --no-default-features` in apps/player.
     "media": ("apps/bin/player-store.exe", "zmedia"),
     "daybreak": ("apps/bin/browser.exe", "zdaybreak"),
+    "wine": ("target/wine/ntdll.dll", "ZarusOS"),
 }
 # The folder of its code, where that has another name.
 CODE = {"media": "player", "daybreak": "browser"}
 FIRST_LINE = "zstore-list 1"
+# What zarus.py's WINE_DEB, WINE_DEB32 and FONTS_DEB were built from (Ubuntu's .dsc has the sums).
+WINE_SOURCE = "http://archive.ubuntu.com/ubuntu/pool/universe/w/wine/"
+WINE_SOURCES = {
+    "wine_9.0~repack.orig.tar.xz": "b956a23e00a5083f46c5c5ce0fbb3428460548a55ec1414cc20c6c21c7c8d0a7",
+    "wine_9.0~repack-4build3.debian.tar.xz": "0e1ac34c2272c560df213602495e2792de8a1c31bf27a6b6fbea39289dfc145a",
+}
 
 
 def stop(why):
@@ -186,7 +197,33 @@ def fetch(path):
     return n, h.hexdigest()
 
 
+def wine_sources(folder):
+    """The source code of Wine, whose licence (LGPL) wants it beside the DLLs. (GitHub turns a ~
+    in a file's name into a dot.)"""
+    out = []
+    for name, want in WINE_SOURCES.items():
+        to = os.path.join(folder, name.replace("~", "."))
+        if not os.path.exists(to):
+            print(f"Fetching {name} ...")
+            try:
+                # (Ubuntu's server refuses Python's own name.)
+                req = urllib.request.Request(WINE_SOURCE + name, headers={"User-Agent": "ZarusOS-wine/1"})
+                with urllib.request.urlopen(req, timeout=120) as r, open(to + ".new", "wb") as f:
+                    shutil.copyfileobj(r, f)
+            except OSError as e:
+                stop(f"{WINE_SOURCE + name} can't be fetched ({e}).")
+            os.replace(to + ".new", to)
+        if fetch(to)[1] != want:
+            stop(f"{to} isn't the file it should be. Delete it and try again.")
+        out.append(to)
+    return out
+
+
 def version(app):
+    if app == "wine":
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import zarus
+        return zarus.WINE_VERSION
     with open(os.path.join(ROOT, "apps", CODE.get(app, app), "Cargo.toml"), encoding="utf-8") as f:
         return re.search(r'^version = "([\d.]+)"', f.read(), re.M)[1]
 
@@ -196,10 +233,12 @@ def version(app):
 def files_of(app, missing=False):
     """[(its name in the app's folder, the file here)] of a large app, the program first. []: it
     is a program alone. `missing`: leave out what isn't here (for tests)."""
-    if app != "daybreak":
+    if app not in ("daybreak", "wine"):
         return []
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import zarus
+    if app == "wine":
+        return wine_files(zarus)
     files = [("BROWSER.EXE", os.path.join(ROOT, *APPS[app][0].split("/")))]
     files += [(name, os.path.join(ROOT, *f.split("/"))) for name, f in zarus.SYSFILES if name.startswith("ENGINE/")]
     try:
@@ -219,6 +258,20 @@ def files_of(app, missing=False):
     if not missing and fetch(dict(files)["ENGINE/libcef.dll"])[1] != zarus.CEF_DLL_SHA:
         stop("target/engine/libcef.dll isn't the one of the official package: python tools/zarus.py engine")
     return files
+
+
+def wine_files(zarus):
+    """The add-on "Windows programs": Wine, and the 3D driver that programs find in it."""
+    files = {name.removeprefix("WINE/"): os.path.join(ROOT, *src.replace(os.sep, "/").split("/")) for name, src in zarus.wine_sysfiles()}
+    # (The system looks for the first one to know that it is there.)
+    first = files.pop("ntdll.dll", None)
+    if not first or not any(n.startswith("fonts/") for n in files) or not any(n.startswith("I386/") for n in files):
+        stop("Wine isn't here, or not all of it: python tools/zarus.py wine")
+    out = [("ntdll.dll", first), *sorted(files.items()), ("LGPL.TXT", os.path.join(ROOT, "apps", "winegui", "COPYING.LIB"))]
+    driver = os.path.join(ROOT, "target", "wine-gpu.dll")
+    with open(os.path.join(ROOT, "apps", "gpu3d", "bin", "vulkan-1.dll.xz"), "rb") as f, open(driver, "wb") as o:
+        o.write(zarus.lzma.decompress(f.read()))
+    return out + [("GPU/LICENSES.TXT", os.path.join(ROOT, "apps", "gpu3d", "LICENSES.txt")), ("GPU/VULKAN-1.DLL", driver)]
 
 
 def make_pack(files, out):
@@ -262,13 +315,15 @@ def release(a):
     title = next(ln[5:] for ln in said if ln.startswith("name "))
     was = next((ln[8:] for ln in apps.get(a.app, []) if ln.startswith("version ")), None)
     if was and [int(n) for n in was.split(".")] >= [int(n) for n in v.split(".")]:
-        stop(f"The list has {a.app} {was}: raise the version in apps/{CODE.get(a.app, a.app)}/Cargo.toml, build it, and merge that first.")
+        stop(f"The list has {a.app} {was}: raise the version in {'tools/zarus.py (WINE_VERSION)' if a.app == 'wine' else f'apps/{CODE.get(a.app, a.app)}/Cargo.toml, build it'}, and merge that first.")
     with open(os.path.join(ROOT, *file.split("/")), "rb") as f:
         if a.app == "media" and re.search(rb"h264|codec.aac", f.read()):
             stop(f"{file} has the decoders for H.264 and AAC in it. Build it with --no-default-features.")
     files = files_of(a.app)
     name = f"{a.app}-{v}" + (".pack" if files else ".exe")
-    url = f"https://github.com/{OWNER}/{repo}/releases/download/v{v}/{name}"
+    # (The add-on is beside the versions of the system, which have the tags v...)
+    tag = f"wine-{v}" if a.app == "wine" else f"v{v}"
+    url = f"https://github.com/{OWNER}/{repo}/releases/download/{tag}/{name}"
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, name)
         if files:
@@ -277,16 +332,21 @@ def release(a):
         else:
             parts = []
             shutil.copyfile(os.path.join(ROOT, *file.split("/")), out)
+        more = []
+        if a.app == "wine":
+            keep = os.path.join(ROOT, "target", "wine-source")
+            os.makedirs(keep, exist_ok=True)
+            more = wine_sources(keep)
         size, sha = fetch(out)
         if shutil.which("gh"):
-            r = subprocess.run(["gh", "release", "create", f"v{v}", out, "--repo", f"{OWNER}/{repo}", "--title", f"{title} {v}", "--notes", f"For Zarus OS, where zStore installs it. It doesn't run on Windows.\n\nSHA-256: {sha}"])
+            r = subprocess.run(["gh", "release", "create", tag, out, *more, *(["--latest=false"] if more else []), "--repo", f"{OWNER}/{repo}", "--title", f"{title} {v}", "--notes", f"For Zarus OS, where zStore installs it. It doesn't run on Windows.\n\nSHA-256: {sha}"])
             if r.returncode:
                 print("(GitHub didn't take it. If this version is there already, that is fine.)")
         else:
             keep = os.path.join(ROOT, "dist", name)
             os.makedirs(os.path.dirname(keep), exist_ok=True)
             shutil.copyfile(out, keep)
-            print(f"Open https://github.com/{OWNER}/{repo}/releases/new?tag=v{v} , attach\n  {keep}\nand press Publish release.")
+            print(f"Open https://github.com/{OWNER}/{repo}/releases/new?tag={tag} , attach\n  " + "\n  ".join([keep, *more]) + "\n" + ("take the tick off \"Set as the latest release\", " if more else "") + "and press Publish release once all are there: nothing can be added after that.")
             input("Then press Enter here. ")
         there = os.path.join(d, "there")
         try:

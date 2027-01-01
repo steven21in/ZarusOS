@@ -12,14 +12,20 @@ use super::live::{self, Live};
 use super::*;
 use alloc::sync::Arc;
 
-/// Wine's DLLs and data files on the stick.
-pub const WINE_DIR: &str = "ZARUS\\WINE";
-/// The 3D driver (apps/gpu3d): programs load it from system32, as on Windows.
-const VULKAN: &str = "ZARUS\\GPU\\VULKAN-1.DLL";
+/// The folder of Wine's DLLs and data files.
+pub fn wine_dir() -> String {
+    crate::store::wine_dir()
+}
+
+/// The 3D driver (apps/gpu3d): programs load it from system32, as on Windows. It comes with
+/// Wine from zStore, or with the system.
+fn vulkan() -> String {
+    if crate::sysfiles::there(crate::sysfiles::WINE) { String::from("ZARUS\\GPU\\VULKAN-1.DLL") } else { alloc::format!("{}\\GPU\\VULKAN-1.DLL", wine_dir()) }
+}
 
 /// Is the 3D driver installed?
 pub fn has_vulkan() -> bool {
-    matches!(crate::user::files::lookup(VULKAN), Ok((_, Some(e))) if e.size != 0)
+    matches!(crate::user::files::lookup(&vulkan()), Ok((_, Some(e))) if e.size != 0)
 }
 
 #[derive(Clone)]
@@ -198,23 +204,23 @@ fn target(nt: &str, writing: bool, quiet: bool) -> Option<Target> {
     // 32-bit DLLs (for WoW64) are in WINE\I386; wow64.dll itself sends 32-bit code's
     // system32 to syswow64.
     if il.starts_with("windows\\syswow64\\") {
-        return Some(Target::Stick(alloc::format!("{WINE_DIR}\\I386\\{}", &inside["windows\\syswow64\\".len()..])));
+        return Some(Target::Stick(alloc::format!("{}\\I386\\{}", wine_dir(), &inside["windows\\syswow64\\".len()..])));
     }
     if il == "windows\\syswow64" {
-        return Some(Target::Stick(alloc::format!("{WINE_DIR}\\I386")));
+        return Some(Target::Stick(alloc::format!("{}\\I386", wine_dir())));
     }
     // (Chromium looks for the driver beside itself only.)
     if il == "windows\\system32\\vulkan-1.dll" || il.strip_suffix("\\vulkan-1.dll").is_some_and(crate::user::web::is_engine_folder) {
-        return Some(Target::Stick(String::from(VULKAN)));
+        return Some(Target::Stick(vulkan()));
     }
     for pre in ["windows\\system32\\", "windows\\"] {
         if let Some(name) = il.strip_prefix(pre) {
             let _ = name;
-            return Some(Target::Stick(alloc::format!("{WINE_DIR}\\{}", &inside[pre.len()..])));
+            return Some(Target::Stick(alloc::format!("{}\\{}", wine_dir(), &inside[pre.len()..])));
         }
     }
     if il == "windows" || il == "windows\\system32" {
-        return Some(Target::Stick(String::from(WINE_DIR)));
+        return Some(Target::Stick(wine_dir()));
     }
     let lock = super::lock::mine();
     if lock != super::lock::Lock::None {
@@ -1723,7 +1729,7 @@ pub fn section_name(addr: u64, buf: u64, len: u64, pret: u64) -> Status {
 // ---- National language support files -----------------------------------------------------------
 
 fn map_nls(name: &str) -> Result<(u64, u64), Status> {
-    let path = alloc::format!("{WINE_DIR}\\NLS\\{name}");
+    let path = alloc::format!("{}\\NLS\\{name}", wine_dir());
     let data = crate::user::files::read_file(&path).ok().flatten().ok_or(STATUS_OBJECT_NAME_NOT_FOUND)?;
     let size = data.len() as u64;
     Ok((map_data(&data, size, false)?, size))

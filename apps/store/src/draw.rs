@@ -264,6 +264,8 @@ impl App {
             b("Install", true, Act::Main(n))
         } else if i.here.is_empty() {
             b(&i.obstacle, false, Act::Nothing)
+        } else if i.addon {
+            b("Installed", false, Act::Nothing)
         } else {
             b("Open", false, Act::Main(n))
         }
@@ -316,11 +318,13 @@ impl App {
             start -= w + self.s(14);
             self.button(c, rect(start, y + self.s(18), w, self.s(52)), &Button { text: "Remove".into(), strong: false, act: Act::Remove(n) });
         }
+        // (What it needs comes with it.)
+        let also = self.apps.items.iter().find(|o| !i.needs.is_empty() && o.id == i.needs).map_or((0, 0), |o| (o.size, o.room));
         let note = match self.fetch.app(&i.id) {
             Some((at, size)) => progress(at, size),
             None if i.can_update() => format!("{}, you have {}", model::size(i.size), i.here),
-            None if i.can_install() && i.room > 0 => format!("{} to download, {} on the drive", model::size(i.size), model::size(i.room)),
-            None if i.can_install() => model::size(i.size),
+            None if i.can_install() && i.room > 0 => format!("{} to download, {} on the drive", model::size(i.size + also.0), model::size(i.room + also.1)),
+            None if i.can_install() => model::size(i.size + also.0),
             None if !i.here.is_empty() && i.newer => i.obstacle.clone(),
             None if !i.here.is_empty() => format!("You have {}", i.here),
             None => String::new(),

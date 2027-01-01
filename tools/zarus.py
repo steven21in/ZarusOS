@@ -181,6 +181,9 @@ FONTS_DEB = ("http://archive.ubuntu.com/ubuntu/pool/universe/w/wine/fonts-wine_9
 WINE_NLS = ["locale", "l_intl", "sortdefault", "normnfc", "normnfd", "c_1252", "c_437", "c_850", "c_20127", "c_28591"]
 ENGINE_DIR = os.path.join(ROOT, "target", "engine")
 WINE_DIR = os.path.join(ROOT, "target", "wine")
+# The version of the add-on "Windows programs" in zStore that holds them (tools/zstore.py).
+# When any of its files changes: 9.0.1 and so on.
+WINE_VERSION = "9.0"
 
 
 def wine_winsxs():

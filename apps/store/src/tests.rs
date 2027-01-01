@@ -255,3 +255,20 @@ fn an_app_is_removed_after_a_question() {
     a.tap(&mut h, Act::Gone);
     assert_eq!(h.said[1..], ["remove draw"]);
 }
+
+#[test]
+fn what_an_app_needs_comes_before_it_and_an_add_on_is_never_opened() {
+    let (mut a, mut h) = new();
+    h.report = crate::fake::LIST.replace("app editor\n", "app editor\nneeds tools\n") + "app tools\nname Tools\nversion 1.0.0\nsize 1000000\naddon 1\n";
+    h.files.insert("apps.test/tools.exe".into(), vec![7; 1_000_000]);
+    h.now += 60_000;
+    run(&mut a, &mut h, 5);
+    a.command(&mut h, Cmd::All);
+    h.said.clear();
+    a.tap(&mut h, Act::Main(1));
+    run(&mut a, &mut h, 300);
+    assert_eq!(h.said, ["finish tools 1000000", "finish editor 1000000"]);
+    run(&mut a, &mut h, 300);
+    a.act_for_test(&mut h, Act::Main(3));
+    assert!(!h.said.iter().any(|s| s == "open tools"));
+}

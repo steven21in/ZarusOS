@@ -51,7 +51,7 @@ pub fn command(args: &str) {
     }
     *DEBUG_CHANNELS.lock() = channels;
     if args.is_empty() {
-        crate::println!("wine [-t] [-b] [-d CHANNELS] NAME.EXE [args]   run a Windows program on Wine's own DLLs (\\ZARUS\\WINE\\); -t lists its system calls; -b runs it in the background; -d ole,combase turns on Wine's own messages for those parts (also in programs it starts)");
+        crate::println!("wine [-t] [-b] [-d CHANNELS] NAME.EXE [args]   run a Windows program on Wine's own DLLs; -t lists its system calls; -b runs it in the background; -d ole,combase turns on Wine's own messages for those parts (also in programs it starts)");
         return;
     }
     let (prog, rest) = args.split_once(' ').unwrap_or((args, ""));
@@ -194,6 +194,7 @@ fn run_as(path: String, args: String, trace: bool, launch: Launch) {
 /// starts, and its first registers. None: it couldn't start (already told).
 fn set_up(path: String, args: String, trace: bool, launch: Launch) -> Option<(u64, u64)> {
     crate::swap::start();
+    crate::store::wine_starts();
     let pid = crate::sched::current_id();
     let name = String::from(path.rsplit('\\').next().unwrap_or(&path));
     let Some(pml4) = paging::new_address_space() else {
@@ -268,8 +269,8 @@ fn set_up(path: String, args: String, trace: bool, launch: Launch) -> Option<(u6
     }
 
     // ntdll, at its high place; learn its system call numbers; send its unix calls to us.
-    let Some(mut ntdll) = read(&alloc::format!("{}\\ntdll.dll", files::WINE_DIR)) else {
-        fail(pid, "Wine's DLLs aren't on the stick (\\ZARUS\\WINE\\ntdll.dll)")
+    let Some(mut ntdll) = read(&alloc::format!("{}\\ntdll.dll", files::wine_dir())) else {
+        fail(pid, "Windows programs need an add-on: get \"Windows programs\" in zStore")
     };
     // Its thread start clears 960 KiB of each new stack, which takes that much memory for
     // every thread, however little it does. Ours are empty when they are made; 64 KiB
@@ -292,7 +293,7 @@ fn set_up(path: String, args: String, trace: bool, launch: Launch) -> Option<(u6
     if let Some(&at) = nt.exports.get("NtQueryPerformanceCounter") {
         super::extras::poke(pml4, at, &kuser::CLOCK_JUMP);
     }
-    if let Some(w) = read(&alloc::format!("{}\\win32u.dll", files::WINE_DIR)) {
+    if let Some(w) = read(&alloc::format!("{}\\win32u.dll", files::wine_dir())) {
         learn_win32_numbers(&w);
     }
     if let Some(&var) = nt.exports.get("__wine_unix_call_dispatcher") {
@@ -320,7 +321,7 @@ fn set_up(path: String, args: String, trace: bool, launch: Launch) -> Option<(u6
 
     // apiset.dll: its .apiset section, as raw file data (as Wine's unix side does).
     let mut apiset_map = 0;
-    if let Some(a) = read(&alloc::format!("{}\\apisetschema.dll", files::WINE_DIR)) {
+    if let Some(a) = read(&alloc::format!("{}\\apisetschema.dll", files::wine_dir())) {
         if let Ok(base) = files::map_data(&a, a.len() as u64, false) {
             let pe = u32::from_le_bytes(a[0x3C..0x40].try_into().unwrap()) as usize;
             let n = u16::from_le_bytes([a[pe + 6], a[pe + 7]]) as usize;

@@ -28,7 +28,7 @@ use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 use spin::Mutex;
 use zlist::{App, Key, List, Refused, Trust, hex, newer, unhex};
 
@@ -59,11 +59,13 @@ struct Known {
     /// AAC, which need licences to be given out): it stays, whatever the list has.
     fuller: bool,
 }
-const KNOWN: [Known; 4] = [
+const KNOWN: [Known; 5] = [
     Known { id: "draw", name: "Draw", file: sysfiles::DRAW, version: env!("DRAW_VERSION"), fuller: false },
     Known { id: "editor", name: "Text Editor", file: sysfiles::EDITOR, version: env!("EDITOR_VERSION"), fuller: false },
     Known { id: "media", name: "Music and Video", file: sysfiles::PLAYER, version: env!("PLAYER_VERSION"), fuller: true },
     Known { id: "daybreak", name: crate::desktop::BROWSER_NAME, file: sysfiles::BROWSER, version: env!("BROWSER_VERSION"), fuller: true },
+    // Not an app but what Windows programs need: Wine, in files of its own.
+    Known { id: "wine", name: "Windows programs", file: sysfiles::WINE, version: "9.0", fuller: true },
 ];
 
 /// Stays free on the drive when a large app comes.
@@ -317,6 +319,10 @@ fn keep(new: State) -> Result<(), String> {
     volume()?.write_path(STATE, state_text(&new).as_bytes())?;
     let (was, is) = (HERE.swap(mask(&new), Relaxed), mask(&new));
     *NOW.lock() = Some(new);
+    // (Where Wine is may be another place now; what runs on it stays where it is.)
+    if KNOWN.iter().any(|k| k.file == sysfiles::WINE && !busy(k)) {
+        WINE_AT.lock().clear();
+    }
     if was != is {
         crate::desktop::apps_changed();
     }
@@ -426,7 +432,62 @@ fn is_there(v: &Volume, path: &str, size: u64) -> Result<bool, String> {
 
 /// Are the files of `k` in use?
 fn busy(k: &Known) -> bool {
+    if k.file == sysfiles::WINE {
+        // (One that is just starting isn't counted among the programs yet.)
+        let last = WINE_START.load(Relaxed);
+        return crate::nt::any_runs() || last != 0 && crate::time::uptime_ms() < last + 5000;
+    }
     crate::desktop::storeapp::runs(k.file) || k.file == sysfiles::BROWSER && crate::user::web::engine_runs()
+}
+
+// ---- Wine ----
+
+/// Where Wine's files are ("": to be found out), and when a program was last started on it.
+static WINE_AT: Mutex<String> = Mutex::new(String::new());
+static WINE_START: AtomicU64 = AtomicU64::new(0);
+
+/// The folder of Wine's files: the system's own, or the one from zStore. It stays the same
+/// as long as a program runs on it, whatever zStore brings meanwhile.
+pub fn wine_dir() -> String {
+    let at = WINE_AT.lock().clone();
+    if !at.is_empty() {
+        return at;
+    }
+    let own = String::from("ZARUS\\WINE");
+    let Some(k) = KNOWN.iter().find(|k| k.file == sysfiles::WINE) else { return own };
+    if sysfiles::there(k.file) {
+        return own;
+    }
+    // (With a version before it, its files aren't together yet.)
+    let Ok(h) = with(|s| s.have.iter().find(|h| h.id == k.id).cloned()) else { return own };
+    // (None there isn't remembered: one may be installed any moment.)
+    let Some(h) = h else { return own };
+    let at = folder(k, &h.before.as_ref().unwrap_or(&h.now).version);
+    *WINE_AT.lock() = at.clone();
+    at
+}
+
+/// A program starts on Wine: if it is the first, an update that came meanwhile is used now.
+pub fn wine_starts() {
+    let Some(k) = KNOWN.iter().find(|k| k.file == sysfiles::WINE) else { return };
+    let waits = with(|s| s.have.iter().any(|h| h.id == k.id && h.before.is_some())).unwrap_or(false);
+    if waits && !busy(k) {
+        let _one = CHANGE.lock();
+        if let Err(e) = volume().and_then(|v| settle(&v, k)) {
+            crate::println!("[store] {}: {e}", k.name);
+        }
+    }
+    WINE_START.store(crate::time::uptime_ms(), Relaxed);
+}
+
+/// Is Wine here?
+pub fn wine_there() -> bool {
+    there(sysfiles::WINE)
+}
+
+/// What app `k` needs that isn't here: the browser's engine is a Windows program.
+fn needs(k: &Known) -> Option<&'static Known> {
+    KNOWN.iter().find(|w| w.file == sysfiles::WINE && k.file == sysfiles::BROWSER && !wine_there())
 }
 
 /// Bring the files of a large app together that an update left where they were, and take
@@ -567,8 +628,8 @@ pub fn begin(id: &str) -> Result<String, String> {
         if !settle(&vol, k)? {
             return Err(format!("Close {} first, then update it.", k.name));
         }
-        if k.file == sysfiles::BROWSER && find(&vol, "ZARUS\\WINE\\NTDLL.DLL")?.is_none() {
-            return Err(format!("{} needs files for Windows programs that this system doesn't have (\\ZARUS\\WINE).", k.name));
+        if let Some(n) = needs(k) {
+            return Err(format!("{} needs \"{}\". Install that first.", k.name, n.name));
         }
         tidy(&vol, k, false);
         let left = missing(&vol, k, &a)?;
@@ -695,6 +756,7 @@ pub fn finish() -> Result<(), String> {
                 return Err(String::from("Not all of it came. Try again: what is here already doesn't come twice."));
             }
             if let Err(e) = look_at_parts(&v, k, &a) {
+                crate::println!("[store] {} {} isn't installed: {e}", a.name, a.version);
                 tidy(&v, k, true);
                 return Err(e);
             }
@@ -754,6 +816,11 @@ fn look_at_parts(v: &Volume, k: &Known, a: &App) -> Result<(), String> {
         if !code || p.size > zlist::APP_MAX {
             continue;
         }
+        // (One that didn't change is still in the folder of the version before, and this one
+        // may not even have the folder it belongs to.)
+        if !is_there(v, &to, p.size)? {
+            continue;
+        }
         let Some(d) = v.read_path(&to)? else { continue };
         if n == 0 {
             look_at(&to, a, &d)?;
@@ -772,7 +839,10 @@ pub fn remove(id: &str) -> Result<(), String> {
         return Err(format!("{} comes with Zarus OS.", k.name));
     }
     if busy(k) {
-        return Err(format!("Close {} first, then remove it.", k.name));
+        return Err(if k.file == sysfiles::WINE { String::from("Close the Windows programs that are open first.") } else { format!("Close {} first, then remove it.", k.name) });
+    }
+    if k.file == sysfiles::WINE && there(sysfiles::BROWSER) {
+        return Err(format!("{} needs it. Remove {} first.", crate::desktop::BROWSER_NAME, crate::desktop::BROWSER_NAME));
     }
     let (trust, mut have) = with(|s| (s.trust, s.have.clone()))?;
     have.retain(|h| h.id != id);
@@ -898,6 +968,12 @@ pub fn report() -> String {
             t += &format!("room {}\n", a.size());
         }
         let Some(k) = known(&a.id) else { continue };
+        if k.file == sysfiles::WINE {
+            t += "addon 1\n";
+        }
+        if let Some(n) = needs(k) {
+            t += &format!("needs {}\n", n.id);
+        }
         let here = version(k);
         if here.is_empty() {
             continue;

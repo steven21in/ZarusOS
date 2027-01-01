@@ -20,12 +20,11 @@ that every installed system looks at once a day (src/sysupdate.rs).
         only the files, to look at them. Nothing is signed or sent.
 
 The files, in target/release-VERSION/:
-    zarus-os-VERSION.iso   to write to a USB stick (tools/mkimage.py)
+    zarus-os-VERSION.zip   the .iso to write to a USB stick (tools/mkimage.py)
     zarus-os-VERSION.pack  the same files one after the other, for systems that update
-    wine_9.0...tar.xz      the source code of Wine, whose licence (LGPL) wants it beside the DLLs
 
-The version is the one at the top of WHATSNEW.txt, and so is what people read about it. Wine,
-the block lists, Face ID's networks and the browser's engine (where the browser is in the
+The version is the one at the top of WHATSNEW.txt, and so is what people read about it.
+The block lists, Face ID's networks and the browser's engine (where the browser is in the
 repository) have to be here; --download fetches them.
 """
 
@@ -49,12 +48,6 @@ from zstore import stop, zsign  # noqa: E402
 REPO = f"{zstore.OWNER}/ZarusOS"
 FIRST_LINE = "zarus-system 1"
 KERNEL = "EFI/BOOT/BOOTX64.EFI"
-# What zarus.py's WINE_DEB, WINE_DEB32 and FONTS_DEB were built from (Ubuntu's .dsc has the sums).
-WINE_SOURCE = "http://archive.ubuntu.com/ubuntu/pool/universe/w/wine/"
-WINE_SOURCES = {
-    "wine_9.0~repack.orig.tar.xz": "b956a23e00a5083f46c5c5ce0fbb3428460548a55ec1414cc20c6c21c7c8d0a7",
-    "wine_9.0~repack-4build3.debian.tar.xz": "0e1ac34c2272c560df213602495e2792de8a1c31bf27a6b6fbea39289dfc145a",
-}
 
 
 def whats_new():
@@ -112,28 +105,6 @@ def sha256_of(f):
     return n, h.hexdigest()
 
 
-def wine_sources(folder):
-    """The source code of the Wine in the image. (GitHub turns a ~ in a file's name into a dot.)"""
-    out = []
-    for name, want in WINE_SOURCES.items():
-        to = os.path.join(folder, name.replace("~", "."))
-        if not os.path.exists(to):
-            print(f"Fetching {name} ...")
-            try:
-                # (Ubuntu's server refuses Python's own name.)
-                req = urllib.request.Request(WINE_SOURCE + name, headers={"User-Agent": "ZarusOS-wine/1"})
-                with urllib.request.urlopen(req, timeout=120) as r, open(to + ".new", "wb") as f:
-                    shutil.copyfileobj(r, f)
-            except OSError as e:
-                stop(f"{WINE_SOURCE + name} can't be fetched ({e}).")
-            os.replace(to + ".new", to)
-        with open(to, "rb") as f:
-            if sha256_of(f)[1] != want:
-                stop(f"{to} isn't the file it should be. Delete it and try again.")
-        out.append(to)
-    return out
-
-
 def git(*args):
     r = subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ""
@@ -155,7 +126,7 @@ def public_commit():
 def upload(version, files, commit):
     url = f"https://github.com/{REPO}/releases"
     if shutil.which("gh"):
-        r = subprocess.run(["gh", "release", "create", f"v{version}", *files, "--repo", REPO, "--target", commit, "--title", f"Zarus OS {version}", "--notes", "To try it, write the .iso to a USB stick. INSTALL.md says how."])
+        r = subprocess.run(["gh", "release", "create", f"v{version}", *files, "--repo", REPO, "--target", commit, "--title", f"Zarus OS {version}", "--notes", "To try it, download the .zip, unpack it and write the .iso in it to a USB stick. INSTALL.md says how. To run Windows programs, get \"Windows programs\" in zStore afterwards."])
         if r.returncode:
             print("(GitHub didn't take it. If this version is there already, that is fine.)")
     else:
@@ -199,7 +170,7 @@ def main():
     ap.add_argument("--reserve", help="the reserve key's file, on its USB stick")
     ap.add_argument("--store", help="the folder of the zstore repository")
     ap.add_argument("--files", action="store_true", help="only make the files")
-    ap.add_argument("--download", action="store_true", help="fetch Wine, the lists, the networks and the engine first")
+    ap.add_argument("--download", action="store_true", help="fetch the lists, the networks and the engine first")
     ap.add_argument("--no-build", action="store_true", help="use the kernel already in target/image/")
     ap.add_argument("--again", action="store_true", help="use the files already in target/release-VERSION/")
     a = ap.parse_args()
@@ -228,7 +199,7 @@ def main():
         mkimage.build()
     files = mkimage.contents()
     mkimage.look_for_leaks(files)
-    lacks = [] if any(n.startswith("ZARUS/WINE/") for n in files) else ["Wine"]
+    lacks = []
     if mkimage.has_browser() and not any("libcef" in n.lower() for n in files):
         lacks.append("the browser's engine")
     if "ZARUS/MODELS/FACEREC.BIN" not in files:
@@ -239,13 +210,15 @@ def main():
             stop("Fetch them with --download.")
     folder = os.path.join(ROOT, "target", f"release-{version}")
     os.makedirs(folder, exist_ok=True)
+    zipped = os.path.join(folder, f"zarus-os-{version}.zip")
     iso, pack = (os.path.join(folder, f"zarus-os-{version}.{e}") for e in ("iso", "pack"))
     if not a.again:
         mkimage.make(iso, files)
-    elif not os.path.exists(iso):
-        stop(f"{iso} isn't there: run without --again.")
+        zipped = mkimage.pack(iso)
+    elif not os.path.exists(zipped):
+        stop(f"{zipped} isn't there: run without --again.")
     lines = make_pack(files, pack)
-    files = [iso, pack, *wine_sources(folder)]
+    files = [zipped, pack]
     for f in files:
         print(f"{f}: {os.path.getsize(f) / 1e6:.0f} MB")
     if a.files:

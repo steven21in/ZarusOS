@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 290" width="980" height="290" role="img" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Four steps: write the stick, turn Secure Boot off, try it, install it</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151B3E"/><stop offset=".6" stop-color="#5A3573"/><stop offset="1" stop-color="#E07A4E"/></linearGradient></defs>
+<rect width="980" height="290" rx="18" fill="#141826"/>
+<rect x="20" y="20" width="220" height="250" rx="14" fill="#222638" />
+<circle cx="54" cy="54" r="18" fill="#0A84FF"/><text x="54" y="61" font-size="20" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<text x="130" y="222" font-size="20" fill="#F2F4FA" text-anchor="middle" font-weight="700">Write the stick</text>
+<text x="130" y="248" font-size="15" fill="#A9B0C4" text-anchor="middle">on any computer</text>
+<rect x="260" y="20" width="220" height="250" rx="14" fill="#222638" />
+<circle cx="294" cy="54" r="18" fill="#0A84FF"/><text x="294" y="61" font-size="20" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<text x="370" y="222" font-size="20" fill="#F2F4FA" text-anchor="middle" font-weight="700">Turn Secure Boot off</text>
+<text x="370" y="248" font-size="15" fill="#A9B0C4" text-anchor="middle">once, on the Surface</text>
+<rect x="500" y="20" width="220" height="250" rx="14" fill="#222638" />
+<circle cx="534" cy="54" r="18" fill="#0A84FF"/><text x="534" y="61" font-size="20" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<text x="610" y="222" font-size="20" fill="#F2F4FA" text-anchor="middle" font-weight="700">Try it</text>
+<text x="610" y="248" font-size="15" fill="#A9B0C4" text-anchor="middle">the SSD isn't touched</text>
+<rect x="740" y="20" width="220" height="250" rx="14" fill="#222638" />
+<circle cx="774" cy="54" r="18" fill="#0A84FF"/><text x="774" y="61" font-size="20" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<text x="850" y="222" font-size="20" fill="#F2F4FA" text-anchor="middle" font-weight="700">Install it</text>
+<text x="850" y="248" font-size="15" fill="#A9B0C4" text-anchor="middle">next to Windows, if you like it</text>
+<rect x="66" y="100" width="130" height="80" rx="8" fill="#3A4056" />
+<rect x="74" y="108" width="114" height="64" rx="3" fill="#2B3148" />
+<rect x="52" y="180" width="158" height="9" rx="4" fill="#4A5068" />
+<g transform="translate(176 142) scale(.6)"><rect x="0" y="8" width="26" height="20" rx="3" fill="#C9CEDB" />
+<rect x="24" y="0" width="70" height="36" rx="8" fill="#0A84FF" />
+<rect x="6" y="13" width="5" height="4" rx="1" fill="#141826" />
+<rect x="6" y="20" width="5" height="4" rx="1" fill="#141826" />
+</g><path d="M370 92l44 16v32c0 27-20 43-44 52c-24-9-44-25-44-52v-32z" fill="#5A6078"/><path d="M350 125l40 40m0-40l-40 40" stroke="#F2F4FA" stroke-width="7" stroke-linecap="round"/><rect x="540" y="100" width="140" height="92" rx="16" fill="#3A4056" />
+<rect x="554" y="114" width="112" height="64" rx="5" fill="url(#g)" />
+<g transform="translate(662 134) scale(.6)"><rect x="0" y="8" width="26" height="20" rx="3" fill="#C9CEDB" />
+<rect x="24" y="0" width="70" height="36" rx="8" fill="#0A84FF" />
+<rect x="6" y="13" width="5" height="4" rx="1" fill="#141826" />
+<rect x="6" y="20" width="5" height="4" rx="1" fill="#141826" />
+</g><rect x="780" y="100" width="140" height="92" rx="16" fill="#3A4056" />
+<rect x="794" y="114" width="112" height="64" rx="5" fill="url(#g)" />
+<path d="M850 114v40m-15-15l15 16l15-16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect x="822" y="166" width="56" height="7" rx="3" fill="#fff" />
+
+</svg>

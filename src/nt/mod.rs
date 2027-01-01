@@ -367,6 +367,11 @@ fn with_locked<R>(p: &Mutex<NtProcess>, f: impl FnOnce(&mut NtProcess) -> R) -> 
     }
 }
 
+/// Is a program running on Wine?
+pub fn any_runs() -> bool {
+    with_procs(|m| !m.is_empty())
+}
+
 pub fn add_process(pid: u64, p: NtProcess) {
     let p = Arc::new(Mutex::new(p));
     with_procs(|m| m.insert(pid, p));

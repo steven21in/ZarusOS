@@ -72,6 +72,19 @@ pub(crate) fn page() -> String {
     core::mem::take(&mut *PAGE.lock())
 }
 
+/// Something wants to run a Windows program that needs Wine. False: that isn't here, and the
+/// person is asked whether to get it.
+pub(crate) fn wine_or_offer() -> bool {
+    if crate::store::wine_there() {
+        return true;
+    }
+    // (On a thread of its own: who opens a program may hold the desktop.)
+    let _ = crate::sched::spawn(|| {
+        ask("Get Windows programs?", &format!("{} needs an add-on to run programs made for Windows. You can get it for free from zStore.", crate::OS_NAME), OPEN_STORE, || open_page("wine"));
+    });
+    false
+}
+
 /// The app whose program file is `file` (sysfiles.rs).
 fn of_file(file: usize) -> Option<&'static ProgWin> {
     progwin::ALL.into_iter().find(|p| p.file() == file)
@@ -102,7 +115,7 @@ pub(crate) fn open(file: usize) {
 
 /// Its icon as on the dock: colours, and how solid each is in the top byte.
 pub(crate) fn icon(file: usize, side: usize) -> Option<Vec<u32>> {
-    let t = if file == crate::sysfiles::BROWSER { winapp::BROWSER } else { of_file(file)?.tile() };
+    let t = if file == crate::sysfiles::BROWSER { winapp::BROWSER } else if file == crate::sysfiles::WINE { winapp::TILE } else { of_file(file)?.tile() };
     let px = crate::icons::sample(crate::icons::style(), t, TILES[t].color, side);
     Some(px.into_iter().map(|(c, a)| (a as u32) << 24 | (c.0 as u32) << 16 | (c.1 as u32) << 8 | c.2 as u32).collect())
 }

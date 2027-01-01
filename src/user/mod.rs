@@ -950,10 +950,13 @@ pub fn shell_command(args: &str) {
         return;
     }
     if prog.is_empty() {
-        crate::println!("win hello [args]      built-in test program (win hello crash|kernel|code|missing|spin misbehave on purpose)");
-        crate::println!("win ctest [args]      built-in C test program (printf, qsort, a file on the stick; exit code = first arg)");
-        crate::println!("win wintest          built-in windowed test program (buttons, text box, drawing, message boxes)");
-        crate::println!("win cxxtest / sehtest   built-in exception tests (C++ throw/catch; C __try/__except and caught crashes)");
+        // (The image for everybody comes without them.)
+        if built_in().iter().any(|(_, b)| !b.is_empty()) {
+            crate::println!("win hello [args]      built-in test program (win hello crash|kernel|code|missing|spin misbehave on purpose)");
+            crate::println!("win ctest [args]      built-in C test program (printf, qsort, a file on the stick; exit code = first arg)");
+            crate::println!("win wintest          built-in windowed test program (buttons, text box, drawing, message boxes)");
+            crate::println!("win cxxtest / sehtest   built-in exception tests (C++ throw/catch; C __try/__except and caught crashes)");
+        }
         crate::println!("win kill PID|NAME    end a running program");
         crate::println!("win PATH\\NAME.EXE [args]   run a 64-bit Windows console program from the USB stick (C:\\ = its top folder)");
         for (pid, name) in list() {
@@ -997,6 +1000,11 @@ pub fn shell_command(args: &str) {
     let profiled = built_in.is_none() && crate::nt::profiles::needs_wine(&name);
     if built_in.is_none() && (profiled || crate::nt::wow64::is_pe32(&image)) {
         drop(image);
+        if !crate::desktop::storeapp::wine_or_offer() {
+            crate::println!("{name} needs an add-on to run: get \"Windows programs\" in zStore");
+            LAST_CODE.store(127, Ordering::SeqCst);
+            return;
+        }
         let t0 = crate::time::uptime_ms();
         let args = crate::nt::profiles::with_options(&name, rest);
         let pid = crate::nt::process::start(&real_path, &args, &app_dir);

@@ -913,7 +913,7 @@ pub const HELP: &[(&str, &str)] = &[
     ("clear", "clear the screen"),
     ("net", "network adapter and network console status"),
     ("stick", "the USB stick we booted from"),
-    ("win", "run a Windows program: win hello / win ctest (built-in tests), win NAME.EXE [args] from the stick"),
+    ("win", "run a Windows program: win NAME.EXE [args]"),
     ("wifi", "start the built-in Wi-Fi chip; again to see its status; wifi scan lists networks; wifi connect <name>; wifi forget"),
     ("update", "load the newest build from the PC and restart; it undoes itself if it doesn't start. update status: which version starts"),
     ("reboot", "restart the Surface"),

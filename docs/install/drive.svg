@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 446" width="980" height="446" role="img" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<title>The drive before, after shrinking Windows, and after the install</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151B3E"/><stop offset=".6" stop-color="#5A3573"/><stop offset="1" stop-color="#E07A4E"/></linearGradient></defs>
+<rect width="980" height="446" rx="18" fill="#141826"/>
+<text x="30" y="42" font-size="18" fill="#F2F4FA" text-anchor="start" font-weight="700">Before</text>
+<rect x="30" y="56" width="44" height="76" rx="8" fill="#5A6078" />
+<rect x="80" y="56" width="784" height="76" rx="8" fill="#0A84FF" />
+<text x="472.0" y="90" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">Windows (C:)</text>
+<text x="472.0" y="113" font-size="14" fill="#E4E8F2" text-anchor="middle">fills the drive</text>
+<rect x="870" y="56" width="74" height="76" rx="8" fill="#5A6078" />
+<text x="30" y="170" font-size="18" fill="#F2F4FA" text-anchor="start" font-weight="700">After Shrink Volume, in Windows</text>
+<rect x="30" y="184" width="44" height="76" rx="8" fill="#5A6078" />
+<rect x="80" y="184" width="554" height="76" rx="8" fill="#0A84FF" />
+<text x="357.0" y="218" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">Windows (C:)</text>
+<text x="357.0" y="241" font-size="14" fill="#E4E8F2" text-anchor="middle">all your files stay</text>
+<rect x="640" y="184" width="224" height="76" rx="8" fill="none" stroke="#A9B0C4" stroke-width="2.5" stroke-dasharray="8 7" />
+<text x="752.0" y="218" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">Unallocated</text>
+<text x="752.0" y="241" font-size="14" fill="#E4E8F2" text-anchor="middle">24 GB, empty</text>
+<rect x="870" y="184" width="74" height="76" rx="8" fill="#5A6078" />
+<text x="30" y="298" font-size="18" fill="#F2F4FA" text-anchor="start" font-weight="700">After the install, in Zarus OS</text>
+<rect x="30" y="312" width="44" height="76" rx="8" fill="#5A6078" />
+<rect x="80" y="312" width="554" height="76" rx="8" fill="#0A84FF" />
+<text x="357.0" y="346" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">Windows (C:)</text>
+<text x="357.0" y="369" font-size="14" fill="#E4E8F2" text-anchor="middle">as it was</text>
+<rect x="640" y="312" width="224" height="76" rx="8" fill="#B4562F" />
+<text x="752.0" y="346" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">Zarus OS</text>
+<text x="752.0" y="369" font-size="14" fill="#E4E8F2" text-anchor="middle">in the empty space</text>
+<rect x="870" y="312" width="74" height="76" rx="8" fill="#5A6078" />
+<text x="30" y="424" font-size="15" fill="#A9B0C4" text-anchor="start">Grey: small partitions that Windows and the Surface need. They stay as they are. Sizes aren't to scale.</text>
+
+</svg>

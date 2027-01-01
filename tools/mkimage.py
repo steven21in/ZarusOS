@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-r"""Make the file people write to a USB stick to try Zarus OS and install it (an .iso).
+r"""Make the file people write to a USB stick to try Zarus OS and install it (an .iso, and a
+.zip with it, a fifth of the size, to download).
 
     python3 tools/mkimage.py [-o FILE.iso] [--download] [--no-build]
 
---download   fetch what isn't in the repository first: Wine, the block lists, Face ID's networks
-             and, where the browser is in this repository, its engine (`zarus.py wine`,
-             `feeds`, `models`, `engine`)
+--download   fetch what isn't in the repository first: the block lists, Face ID's networks
+             and, where the browser is in this repository, its engine (`zarus.py feeds`,
+             `models`, `engine`)
 --no-build   use the kernel already in target/image/
 
 Only the Python standard library is needed, plus Rust for the kernel, which is built without
@@ -33,6 +34,7 @@ import struct
 import subprocess
 import sys
 import time
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -45,6 +47,11 @@ GROW_TO = 32_000_000_000 // CLUSTER  # clusters the tables have room for
 SPARE = 64 * MIB  # free in the image itself, for a stick that can't grow
 # System files that must not leave the PC they were made on.
 OURS_ONLY = {"CODEROOT.BIN"}
+# Programs that only test the system: of no use to the people who get the image.
+TESTS = {"HELLO.EXE", "CTEST.EXE", "WINTEST.EXE", "CXXTEST.EXE", "SEHTEST.EXE", "GPUTEST.EXE", "GPU/VKTEST.EXE"}
+# The add-on "Windows programs" in zStore (tools/zstore.py): Wine, and the 3D driver only its
+# programs use. Most people never need it, and it is nearly half of everything.
+ADDON = ("WINE/", "GPU/")
 # Only in a kernel with the development console (src/net.rs).
 DEV_CONSOLE = b"LZ-DEV-CONSOLE"
 LEAKS = {
@@ -74,7 +81,7 @@ def has_browser():
 
 
 def download():
-    for what in (["engine"] if has_browser() else []) + ["wine", "feeds", "models"]:
+    for what in (["engine"] if has_browser() else []) + ["feeds", "models"]:
         subprocess.run([sys.executable, os.path.join(ROOT, "tools", "zarus.py"), what], check=True)
 
 
@@ -91,8 +98,8 @@ def contents(kernel=None):
         files[name] = zarus.lzma.decompress(data) if src.endswith(".xz") else data
 
     add("EFI/BOOT/BOOTX64.EFI", kernel)
-    for name, src in zarus.SYSFILES + zarus.wine_sysfiles() + zarus.models_sysfiles():
-        if name in OURS_ONLY or (not browser and name.startswith(("BROWSER.", "ENGINE/"))):
+    for name, src in zarus.SYSFILES + zarus.models_sysfiles():
+        if name in OURS_ONLY | TESTS or name.startswith(ADDON) or (not browser and name.startswith(("BROWSER.", "ENGINE/"))):
             continue
         if os.path.exists(os.path.join(ROOT, src)):
             add("ZARUS/" + name, src)
@@ -107,8 +114,6 @@ def contents(kernel=None):
             missing.append("the browser's engine")
     for name in names:
         add("ZARUS/" + name, os.path.join(zarus.ENGINE_DIR, *name.split("/")[1:]))
-    if not any(n.startswith("ZARUS/WINE/") for n in files):
-        missing.append("Wine")
     if "ZARUS/MODELS/FACEREC.BIN" not in files:
         missing.append("Face ID's networks")
     # The cameras' driver is under the GPL: its licence and source go wherever it goes.
@@ -394,6 +399,33 @@ def make(out, files, when=None):
     return size
 
 
+STEPS = """Zarus OS for the first Surface Go (2018, Pentium Gold 4415Y)
+
+1. Write ISO to a USB stick of 2 GB or more, with balenaEtcher or Rufus
+   ("DD image"). Everything on the stick is erased. Copying the file onto the
+   stick isn't enough.
+2. Turn Secure Boot off: hold Volume Up while you switch the Surface on, then
+   Security > Secure Boot > None. If Windows is on it, write down your
+   BitLocker recovery key first: https://aka.ms/myrecoverykey
+3. Start from the stick: hold Volume Down while you switch the Surface on.
+   Nothing on the Surface's own drive changes while you try it.
+4. If you like it: Settings > Storage > Partitions > Install... puts it next to
+   Windows, once Windows has made space for it.
+
+The same with pictures, how to make the space, and how to remove it:
+https://github.com/steven21in/ZarusOS/blob/main/INSTALL.md
+"""
+
+
+def pack(iso):
+    """The .zip people download: most of the .iso is empty space for the stick."""
+    out = os.path.splitext(iso)[0] + ".zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        z.writestr("READ ME.txt", STEPS.replace("ISO", os.path.basename(iso), 1).replace("\n", "\r\n"))
+        z.write(iso, os.path.basename(iso))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-o", "--out")
@@ -411,6 +443,8 @@ def main():
     look_for_leaks(files)
     size = make(out, files)
     print(f"{out}: {size / 1e6:.0f} MB, {len(files)} files")
+    out = pack(out)
+    print(f"{out}: {os.path.getsize(out) / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":

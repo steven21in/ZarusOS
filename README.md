@@ -7,6 +7,13 @@ small and quick enough for its 1.6 GHz Pentium Gold, and built for touch first.
 It is written from scratch in Rust, not based on Linux or Windows, for the Microsoft Surface Go
 (1st generation: Intel Pentium Gold 4415Y, 8 GB RAM, 256 GB SSD, 1800x1200 touchscreen).
 
+## Get it
+
+[**INSTALL.md**](INSTALL.md) shows with pictures how to try it from a USB stick and how to install it on
+the SSD next to Windows.
+
+![Four steps: write the stick, turn Secure Boot off, try it, install it](docs/install/steps.svg)
+
 ## Status
 
 **Step 3 in progress.** Steps 1 and 2 are done and verified on the real Surface Go (all 4 CPU
@@ -271,9 +278,9 @@ there was to pick from. `sound chime` plays it, `sound chime off` keeps start-up
 
 ## Make the file for a USB stick
 
-`python3 tools/mkimage.py --download` makes `target/zarus-os-VERSION.iso`, which anyone can write to a stick with
+`python3 tools/mkimage.py --download` makes `target/zarus-os-VERSION.iso` (and a .zip of it to download), which anyone can write to a stick with
 Rufus or balenaEtcher, try, and install from inside the system. [INSTALL.md](INSTALL.md) is the guide for them.
-It fetches about 250 MB the first time (Wine, block lists). The kernel in it has no
+It fetches about 60 MB the first time (block lists, Face ID's networks). The kernel in it has no
 development console. `python3 tools/imagetest.py` tests such a file in QEMU, with an emulated drive that has
 Windows' partitions on it.
 
