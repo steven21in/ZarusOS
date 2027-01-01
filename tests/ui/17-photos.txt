@@ -25,7 +25,7 @@ tap     @Digit(3)
 tap     @Digit(4)
 waitfor view Home
 wait    1500
-expect  target PanelItem(0)              # See Photos
+waitfor target PanelItem(0)              # See Photos (0.6 s after the desktop, later on a busy PC)
 screen  signin-card
 tap     @PanelItem(0)
 waitfor view Settings

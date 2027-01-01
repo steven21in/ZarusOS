@@ -105,6 +105,7 @@ pub mod avpage {
     pub const SHOW_HISTORY: u16 = 20928;
     pub const DELETE: u16 = 20929;
     pub const PRIVACY: u16 = 20930;
+    pub const SW_DAILY: u16 = 20931;
     pub const FOLDER: u16 = 20940; // + avscan::top_folders() index
 }
 

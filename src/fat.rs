@@ -13,6 +13,7 @@ use alloc::vec::Vec;
 use crate::disks;
 
 mod dirs;
+mod table;
 pub use dirs::{DirEntry, now_fat, valid_name as dirs_valid_name};
 
 #[derive(Clone)]
@@ -71,6 +72,7 @@ fn write(disk: usize, lba: u64, data: &[u8]) -> Result<(), String> {
     WRITES.fetch_add(1, Ordering::AcqRel);
     dirs::written(disk, lba, (data.len() as u64).div_ceil(512));
     let r = disks::write(disk, lba, data);
+    table::written(disk, lba, data, r.is_ok());
     WRITES.fetch_add(1, Ordering::AcqRel);
     r
 }
@@ -196,7 +198,7 @@ impl Volume {
             let (lba, off) = self.fat_lba(0, c);
             if !(held.0..held.0 + 8).contains(&lba) {
                 let fat_end = self.start + self.reserved + self.fat_size;
-                held = (lba, read(self.disk, lba, (fat_end - lba).clamp(1, 8) as usize)?);
+                held = (lba, table::blocks(self.disk, lba, (fat_end - lba).clamp(1, 8) as usize)?);
             }
             let at = (lba - held.0) as usize * 512 + off;
             c = le32(&held.1, at) as u32 & 0x0FFF_FFFF;
@@ -419,7 +421,7 @@ impl Volume {
                 break;
             }
             let n = chunk.min((end - sector) as usize);
-            let data = read(self.disk, self.start + self.reserved + sector, n)?;
+            let data = table::blocks(self.disk, self.start + self.reserved + sector, n)?;
             for (i, e) in data.chunks(4).enumerate() {
                 let c = sector as u32 * per_sector + i as u32;
                 if c >= 2 && c < self.clusters + 2 && le32(e, 0) as u32 & 0x0FFF_FFFF == 0 {
@@ -444,7 +446,7 @@ impl Volume {
         let mut sector = 0u64;
         while sector < self.fat_size {
             let n = 64.min((self.fat_size - sector) as usize);
-            let data = read(self.disk, self.start + self.reserved + sector, n)?;
+            let data = table::blocks(self.disk, self.start + self.reserved + sector, n)?;
             let first = sector * 128;
             free += data.chunks_exact(4).enumerate().filter(|(i, e)| {
                 let c = first + *i as u64;
@@ -469,7 +471,7 @@ impl Volume {
         for (rel, changes) in sectors {
             for copy in 0..self.fats {
                 let lba = self.start + self.reserved + copy * self.fat_size + rel;
-                let mut s = read(self.disk, lba, 1)?;
+                let mut s = table::blocks(self.disk, lba, 1)?;
                 for &(off, v) in &changes {
                     let old = le32(&s, off) as u32;
                     let new = (old & 0xF000_0000) | (v & 0x0FFF_FFFF);
@@ -715,7 +717,8 @@ impl Volume {
         if self.fsinfo != 0 && self.fsinfo != 0xFFFF {
             let lba = self.start + self.fsinfo;
             let mut s = read(self.disk, lba, 1)?;
-            if s[0..4] == 0x4161_5252u32.to_le_bytes() && s[484..488] == 0x6141_7272u32.to_le_bytes() {
+            // (It mostly says so already: every save asks.)
+            if s[0..4] == 0x4161_5252u32.to_le_bytes() && s[484..488] == 0x6141_7272u32.to_le_bytes() && s[488..492] != [0xFF; 4] {
                 s[488..492].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
                 write(self.disk, lba, &s)?;
             }
@@ -730,15 +733,15 @@ impl Volume {
 pub(crate) struct ChangeGuard;
 
 static CHANGE_OWNER: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Those waiting for it (a save to a stick takes long).
+static CHANGE_LINE: crate::line::Line = crate::line::Line::new();
 static CHANGE_DEPTH: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
 
 pub(crate) fn change_guard() -> ChangeGuard {
     use core::sync::atomic::Ordering;
     let me = crate::sched::current_id() + 1;
     if CHANGE_OWNER.load(Ordering::Acquire) != me {
-        while CHANGE_OWNER.compare_exchange(0, me, Ordering::Acquire, Ordering::Relaxed).is_err() {
-            crate::sched::yield_now();
-        }
+        CHANGE_LINE.wait(|| CHANGE_OWNER.compare_exchange(0, me, Ordering::Acquire, Ordering::Relaxed).ok(), || false);
     }
     CHANGE_DEPTH.fetch_add(1, Ordering::Relaxed);
     ChangeGuard
@@ -749,6 +752,7 @@ impl Drop for ChangeGuard {
         use core::sync::atomic::Ordering;
         if CHANGE_DEPTH.fetch_sub(1, Ordering::Relaxed) == 1 {
             CHANGE_OWNER.store(0, Ordering::Release);
+            CHANGE_LINE.next();
         }
     }
 }
@@ -803,6 +807,7 @@ pub fn info() {
     if disks::booted_from_ssd() {
         crate::println!("Started from the SSD (Zarus OS partition).");
     }
+    crate::println!("{}", disks::traffic());
     let list = disks::list();
     for &disk in &list {
         let name = disks::describe(disk).map(|(n, b)| format!("\"{n}\", {} MiB", b >> 11)).unwrap_or_default();

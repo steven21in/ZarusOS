@@ -24,9 +24,18 @@ const TRB_EVALUATE_CTX: u32 = 13;
 const EV_TRANSFER: u32 = 32;
 const EV_COMMAND: u32 = 33;
 const RING_TRBS: usize = 256;
+/// This TRB and the next are parts of one transfer.
+const TRB_CHAIN: u32 = 1 << 4;
+/// The most `bulk_chain` moves at once.
+pub const CHAIN: usize = 64 << 10;
 
 fn page() -> u64 {
     frames::alloc_frame().expect("out of memory for USB")
+}
+
+/// Memory for `bulk_chain`.
+pub fn chain_pages() -> Vec<u64> {
+    (0..CHAIN / 4096).map(|_| page()).collect()
 }
 
 unsafe fn r32(a: u64) -> u32 {
@@ -75,11 +84,16 @@ impl Ring {
 
     /// Queue a TRB, returning its physical address.
     fn push(&mut self, trb: Trb) -> u64 {
+        self.push_as(trb, true)
+    }
+
+    /// The same. Not `valid`: the controller doesn't take it until its cycle bit is turned.
+    fn push_as(&mut self, trb: Trb, valid: bool) -> u64 {
         let addr = self.base + self.index as u64 * 16;
         unsafe {
             (addr as *mut u64).write_volatile(trb.param);
             w32(addr + 8, trb.status);
-            w32(addr + 12, (trb.control & !1) | self.cycle);
+            w32(addr + 12, (trb.control & !1) | self.cycle ^ !valid as u32);
         }
         self.index += 1;
         if self.index == RING_TRBS - 1 {
@@ -87,7 +101,7 @@ impl Ring {
             unsafe {
                 (link as *mut u64).write_volatile(self.base);
                 w32(link + 8, 0);
-                w32(link + 12, TRB_LINK << 10 | 1 << 1 | self.cycle); // toggle cycle
+                w32(link + 12, TRB_LINK << 10 | trb.control & TRB_CHAIN | 1 << 1 | self.cycle); // toggle cycle
             }
             self.index = 0;
             self.cycle ^= 1;
@@ -166,6 +180,8 @@ pub struct IntIn {
     ring: Ring,
     buf: u64,
     len: u32,
+    /// Bytes in a full packet.
+    packet: u32,
 }
 
 /// A boot-protocol keyboard or mouse.
@@ -415,8 +431,11 @@ impl Controller {
     }
 
     /// Wait for an event matching `want`; others are kept for later.
+    /// (A drive mostly answers within half a millisecond; a cheap stick takes many to write,
+    /// and this thread sleeps then.)
     fn wait_event(&mut self, ms: u64, want: impl Fn(&Trb) -> bool) -> Option<Trb> {
         let deadline = time::deadline(ms);
+        let soon = time::rdtsc() + time::tsc_per_ms() / 2;
         let mut skipped = Vec::new();
         let found = loop {
             match self.next_event() {
@@ -427,6 +446,7 @@ impl Controller {
                     }
                 }
                 None if time::rdtsc() > deadline => break None,
+                None if time::rdtsc() > soon && x86_64::instructions::interrupts::are_enabled() => sched::sleep_exact(1),
                 None => relax(),
             }
         };
@@ -897,7 +917,7 @@ impl Controller {
             self.note(alloc::format!("endpoint {:#x} setup failed: {err}", ep.address));
             return None;
         }
-        Some(IntIn { slot: dev.slot, dci, ring, buf: page(), len })
+        Some(IntIn { slot: dev.slot, dci, ring, buf: page(), len, packet: (ep.max_packet as u32).max(8) })
     }
 
     /// Set up a boot-protocol keyboard (or mouse) interface for polling.
@@ -1338,32 +1358,22 @@ pub fn give_up() {
 }
 
 pub fn with_usb<R>(f: impl FnOnce(&mut Usb) -> R) -> Option<R> {
+    use core::sync::atomic::Ordering;
     // Bluetooth, the network adapter and the stick all share this lock, and a holder
-    // may wait seconds for a device. Waiters give their time slice away instead of
-    // spinning on it, so touch, drawing and the shell keep running.
-    let mut give_up = None;
-    loop {
-        if SUSPENDED.load(core::sync::atomic::Ordering::Relaxed) {
-            return None;
-        }
-        if let Some(mut g) = USB.try_lock() {
-            HOLDER.store(sched::current_id(), core::sync::atomic::Ordering::SeqCst);
-            let r = g.as_mut().map(f);
-            HOLDER.store(0, core::sync::atomic::Ordering::SeqCst);
-            return r;
-        }
-        if GIVEN_UP.load(core::sync::atomic::Ordering::Relaxed) {
-            return None;
-        }
-        // The crash screen's report to the PC: the code that crashed may hold the lock.
-        if crate::crash::CRASHED.load(core::sync::atomic::Ordering::Relaxed) && !x86_64::instructions::interrupts::are_enabled() {
-            let end = *give_up.get_or_insert_with(|| time::deadline(1000));
-            if time::rdtsc() > end {
-                return None;
-            }
-        }
-        relax();
-    }
+    // may wait seconds for a device. The others sleep meanwhile, and get it in turn: one
+    // who reads the stick all the time doesn't keep the keyboard out.
+    static LINE: crate::line::Line = crate::line::Line::new();
+    // The crash screen's report to the PC: the code that crashed may hold the lock.
+    let crashed = crate::crash::CRASHED.load(Ordering::Relaxed) && !x86_64::instructions::interrupts::are_enabled();
+    let end = time::deadline(1000);
+    let stop = || SUSPENDED.load(Ordering::Relaxed) || GIVEN_UP.load(Ordering::Relaxed) || crashed && time::rdtsc() > end;
+    let mut g = LINE.wait(|| USB.try_lock(), stop)?;
+    HOLDER.store(sched::current_id(), Ordering::SeqCst);
+    let r = g.as_mut().map(f);
+    HOLDER.store(0, Ordering::SeqCst);
+    drop(g);
+    LINE.next();
+    r
 }
 
 /// Wait a moment without burning the time slice (when we're allowed to switch).
@@ -1441,6 +1451,59 @@ impl Controller {
             None => {
                 let r = self.recover_ep(slot, dci, &ep.ring);
                 Err(alloc::format!("bulk read timed out {r}"))
+            }
+        }
+    }
+
+    /// One transfer of `len` bytes (at most `CHAIN`) on a bulk endpoint, through `pages`:
+    /// `out` to the device, or what it sent, which may be less than `len`. (A wait for each
+    /// 4 KB of it took most of the time: with busy processors every one cost a time slice.)
+    pub fn bulk_chain(&mut self, ep: &mut IntIn, pages: &[u64], len: usize, out: Option<&[u8]>, ms: u64) -> Result<Vec<u8>, String> {
+        let n = len.div_ceil(4096);
+        if n == 0 || n > pages.len() || out.is_some_and(|o| o.len() != len) {
+            return Err(String::from("bulk transfer of a wrong size"));
+        }
+        let part = |i: usize| (len - i * 4096).min(4096);
+        if let Some(o) = out {
+            for (d, &p) in o.chunks(4096).zip(pages) {
+                // SAFETY: `pages` are whole pages of ours, identity mapped.
+                unsafe { core::ptr::copy_nonoverlapping(d.as_ptr(), p as *mut u8, d.len()) };
+            }
+        }
+        // The controller may look at the ring at any time, so the first part is made valid
+        // last, when the others are there.
+        let first = ep.ring.base + ep.ring.index as u64 * 16;
+        let mut places = Vec::with_capacity(n);
+        for (i, &p) in pages.iter().enumerate().take(n) {
+            let after = (len - i * 4096 - part(i)) as u32;
+            let last = i + 1 == n;
+            let flags = if last { 1 << 5 } else { TRB_CHAIN } | if out.is_none() { 1 << 2 } else { 0 };
+            let status = part(i) as u32 | after.div_ceil(ep.packet).min(31) << 17;
+            places.push(ep.ring.push_as(Trb { param: p, status, control: TRB_NORMAL << 10 | flags }, i > 0));
+        }
+        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+        // SAFETY: the TRB just written.
+        unsafe { w32(first + 12, r32(first + 12) ^ 1) };
+        self.ring(ep.slot, ep.dci as u32);
+        let (slot, dci) = (ep.slot, ep.dci);
+        let e = self.wait_event(ms, |e| e.kind() == EV_TRANSFER && e.slot() == slot && ((e.control >> 16) & 0x1F) as u8 == dci && places.contains(&e.param));
+        match e {
+            Some(e) if e.code() == 1 || e.code() == 13 && out.is_none() => {
+                if out.is_some() {
+                    return Ok(Vec::new());
+                }
+                let at = places.iter().position(|&p| p == e.param).unwrap_or(0);
+                let got = at * 4096 + part(at).saturating_sub((e.status & 0xFF_FFFF) as usize);
+                let mut v = Vec::with_capacity(got);
+                for (i, &p) in pages.iter().enumerate().take(got.div_ceil(4096)) {
+                    // SAFETY: as above; the device is done with them.
+                    v.extend_from_slice(unsafe { core::slice::from_raw_parts(p as *const u8, (got - i * 4096).min(4096)) });
+                }
+                Ok(v)
+            }
+            e => {
+                let r = self.recover_ep(slot, dci, &ep.ring);
+                Err(e.map_or_else(|| alloc::format!("bulk transfer timed out {r}"), |e| alloc::format!("bulk transfer failed, code {} {r}", e.code())))
             }
         }
     }

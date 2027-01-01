@@ -57,6 +57,8 @@ fn gather(bits: u64) -> u64 {
     bits & 63 | (bits >> 7 & ((1 << (COUNT_BITS - 6)) - 1)) << 6
 }
 const PAGE: usize = 4096;
+/// Where the page is, in its entry.
+const FRAME: u64 = 0x000F_FFFF_FFFF_F000;
 /// Sizes of the swap file to choose from (MiB), and the one chosen (Settings > Advanced):
 /// it counts when swap starts.
 pub const SIZES: [u64; 4] = [512, 1024, 2048, 3072];
@@ -90,12 +92,25 @@ struct Area {
 static AREA: Mutex<Option<Area>> = Mutex::new(None);
 /// One swap transfer at a time (the stick is one device anyway).
 static IO: Mutex<()> = Mutex::new(());
+/// Those waiting for it. They sleep: a stick takes milliseconds for a page.
+static IO_LINE: crate::line::Line = crate::line::Line::new();
+/// Pages moved with one transfer, where they lie side by side in the file.
+const GROUP: usize = 16;
 static STARTED: AtomicBool = AtomicBool::new(false);
 /// The address space being moved out (sched.rs doesn't start its threads).
 pub static FROZEN: AtomicU64 = AtomicU64::new(0);
 static WRITES: AtomicU64 = AtomicU64::new(1);
 pub static PAGES_OUT: AtomicU64 = AtomicU64::new(0);
 pub static PAGES_IN: AtomicU64 = AtomicU64::new(0);
+
+/// Run `f` with no other swap transfer under way.
+fn alone<R>(f: impl FnOnce() -> R) -> R {
+    let g = IO_LINE.wait(|| IO.try_lock(), || false);
+    let r = f();
+    drop(g);
+    IO_LINE.next();
+    r
+}
 
 fn with_area<R>(f: impl FnOnce(&mut Area) -> R) -> Option<R> {
     interrupts::without_interrupts(|| AREA.lock().as_mut().map(f))
@@ -350,48 +365,78 @@ fn move_part(pml4: u64, max: usize, what: What, from: u64) -> (usize, Option<u64
         }
         pick.push(pte);
     }
-    for pte in pick {
-        let _io = IO.lock();
-        let raw = unsafe { pte.read_volatile() };
-        if raw & PRESENT == 0 {
-            continue;
-        }
-        let frame = raw & 0x000F_FFFF_FFFF_F000;
-        if paging::is_pinned(frame) {
-            continue; // the GPU uses it (paging::pin_user_page)
-        }
-        let n = WRITES.fetch_add(1, Ordering::Relaxed) & ((1 << COUNT_BITS) - 1);
-        let Some((slot, lba, disk, mut page)) = with_area(|a| {
-            let s = take_slot(a)?;
-            let mut page = vec![0u8; PAGE];
-            // SAFETY: the frame behind a present entry, identity mapped.
-            page.copy_from_slice(unsafe { core::slice::from_raw_parts(frame as *const u8, PAGE) });
-            Some((s, slot_lba(a, s), a.disk, page))
-        })
-        .flatten() else {
-            next = None; // swap file full
+    for group in pick.chunks(GROUP) {
+        let Some(n) = alone(|| put_out(group)) else {
+            next = None; // swap file full, or the disk failed
             break;
         };
-        with_area(|a| crypt(&a.keys, slot as u64, n, &mut page));
-        if !disk_write(disk, lba, &page) {
-            with_area(|a| free_slot(a, slot));
-            next = None;
-            break;
-        }
-        let keep = raw & (WRITABLE | USER | NX);
-        unsafe { pte.write_volatile(keep | MARK | (slot as u64) << 12 | spread(n) << 32) };
-        crate::memory::frames::FRAMES.lock().free(frame);
-        moved += 1;
+        moved += n;
     }
-    PAGES_OUT.fetch_add(moved as u64, Ordering::Relaxed);
     FROZEN.store(0, Ordering::SeqCst);
     (moved, next)
 }
 
+/// Move the pages behind these entries of a frozen program out. Returns how many moved;
+/// None if not all that could have.
+fn put_out(ptes: &[*mut u64]) -> Option<usize> {
+    struct Out {
+        pte: *mut u64,
+        raw: u64,
+        slot: usize,
+        n: u64,
+        lba: u64,
+    }
+    let mut out: Vec<Out> = Vec::new();
+    let mut data = Vec::new();
+    let (mut moved, mut whole, mut disk) = (0, true, 0);
+    for &pte in ptes {
+        // SAFETY: entries of a frozen address space nobody has loaded.
+        let raw = unsafe { pte.read_volatile() };
+        let frame = raw & FRAME;
+        // (Not one the GPU uses, paging::pin_user_page.)
+        if raw & PRESENT == 0 || paging::is_pinned(frame) {
+            continue;
+        }
+        let n = WRITES.fetch_add(1, Ordering::Relaxed) & ((1 << COUNT_BITS) - 1);
+        let Some((slot, lba, d)) = with_area(|a| take_slot(a).map(|s| (s, slot_lba(a, s), a.disk))).flatten() else {
+            whole = false;
+            break;
+        };
+        disk = d;
+        let at = data.len();
+        // SAFETY: the frame behind a present entry, identity mapped.
+        data.extend_from_slice(unsafe { core::slice::from_raw_parts(frame as *const u8, PAGE) });
+        with_area(|a| crypt(&a.keys, slot as u64, n, &mut data[at..]));
+        out.push(Out { pte, raw, slot, n, lba });
+    }
+    let mut i = 0;
+    while i < out.len() {
+        let mut j = i + 1;
+        while j < out.len() && out[j].lba == out[j - 1].lba + (PAGE / 512) as u64 {
+            j += 1;
+        }
+        let ok = disk_write(disk, out[i].lba, &data[i * PAGE..j * PAGE]);
+        whole &= ok;
+        for o in &out[i..j] {
+            if !ok {
+                with_area(|a| free_slot(a, o.slot));
+                continue;
+            }
+            let keep = o.raw & (WRITABLE | USER | NX);
+            // SAFETY: as above.
+            unsafe { o.pte.write_volatile(keep | MARK | (o.slot as u64) << 12 | spread(o.n) << 32) };
+            paging::free_pages(&[o.raw & FRAME]);
+            moved += 1;
+        }
+        i = j;
+    }
+    PAGES_OUT.fetch_add(moved as u64, Ordering::Relaxed);
+    whole.then_some(moved)
+}
+
 /// Run `f` while no page is on its way out to the swap file (paging::pin_user_page).
 pub fn hold<R>(f: impl FnOnce() -> R) -> R {
-    let _io = IO.lock();
-    f()
+    alone(f)
 }
 
 /// Bring app page `va` of `pml4` back if it is in the swap file. True when the page
@@ -404,29 +449,52 @@ pub fn swap_in(pml4: u64, va: u64) -> bool {
     if unsafe { pte.read_volatile() } & (PRESENT | paging::IMAGE) == paging::IMAGE {
         return crate::nt::image::page_in(pml4, va);
     }
-    let _io = IO.lock();
-    // SAFETY: the entry of a page table of this address space.
-    let raw = unsafe { pte.read_volatile() };
+    alone(|| bring_in(pml4, va))
+}
+
+/// What a page's entry says about where it is in the file: (slot, write number). None: it
+/// isn't there.
+fn place(raw: u64) -> Option<(usize, u64)> {
+    (raw & PRESENT == 0 && raw & MARK != 0).then(|| (((raw >> 12) & ((1 << SLOT_BITS) - 1)) as usize, gather(raw >> 32)))
+}
+
+/// `swap_in`'s transfer. The pages after it come too where they follow it in the file: they
+/// went out together, and a stick reads 64 KB almost as quickly as 4.
+fn bring_in(pml4: u64, va: u64) -> bool {
+    // SAFETY (all reads here): the entry of a page table of this address space.
+    let entry = |va: u64| paging::leaf(pml4, va).map(|e| unsafe { e.read_volatile() });
+    let Some(raw) = entry(va) else { return false };
     if raw & PRESENT != 0 {
         return true; // another thread brought it back meanwhile
     }
-    if raw & MARK == 0 {
-        return false;
-    }
-    let slot = ((raw >> 12) & ((1 << SLOT_BITS) - 1)) as usize;
-    let n = gather(raw >> 32);
+    let Some((slot, _)) = place(raw) else { return false };
     let Some((disk, lba)) = with_area(|a| (a.disk, slot_lba(a, slot))) else { return false };
-    let Some(mut page) = disk_read(disk, lba, PAGE / 512) else {
-        crate::println!("swap: can't read page {va:#x} back from the stick");
+    let mut group = vec![raw];
+    while group.len() < GROUP {
+        let k = group.len();
+        let Some(r) = entry(va + (k * PAGE) as u64).filter(|r| r & paging::IMAGE == 0 && place(*r).is_some_and(|p| p.0 == slot + k)) else { break };
+        if with_area(|a| slot_lba(a, slot + k)) != Some(lba + (k * PAGE / 512) as u64) {
+            break;
+        }
+        group.push(r);
+    }
+    let Some(mut data) = disk_read(disk, lba, group.len() * PAGE / 512) else {
+        crate::println!("swap: can't read page {va:#x} back from the disk");
         return false;
     };
-    with_area(|a| crypt(&a.keys, slot as u64, n, &mut page));
-    let Some(frame) = crate::memory::frames::alloc_frame() else { return false };
-    // SAFETY: a fresh frame, identity mapped.
-    unsafe { core::ptr::copy_nonoverlapping(page.as_ptr(), frame as *mut u8, PAGE) };
-    unsafe { pte.write_volatile(frame | PRESENT | (raw & (WRITABLE | USER | NX))) };
-    with_area(|a| free_slot(a, slot));
-    PAGES_IN.fetch_add(1, Ordering::Relaxed);
+    for (k, (page, &raw)) in data.chunks_exact_mut(PAGE).zip(&group).enumerate() {
+        let Some((slot, n)) = place(raw) else { break };
+        with_area(|a| crypt(&a.keys, slot as u64, n, page));
+        let Some(frame) = crate::memory::frames::alloc_frame() else { return k > 0 };
+        // SAFETY: a fresh frame, identity mapped.
+        unsafe { core::ptr::copy_nonoverlapping(page.as_ptr(), frame as *mut u8, PAGE) };
+        if paging::exchange(pml4, va + (k * PAGE) as u64, raw, frame | PRESENT | raw & (WRITABLE | USER | NX)) {
+            with_area(|a| free_slot(a, slot));
+            PAGES_IN.fetch_add(1, Ordering::Relaxed);
+        } else {
+            paging::free_pages(&[frame]); // the program let go of it meanwhile
+        }
+    }
     true
 }
 

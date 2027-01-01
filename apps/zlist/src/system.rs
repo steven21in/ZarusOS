@@ -32,7 +32,7 @@ pub const KERNEL: &str = "KERNEL";
 pub const FILE_MAX: u64 = u32::MAX as u64;
 pub const KERNEL_MAX: u64 = 64 << 20;
 /// Folders and files of \ZARUS\ that belong to one computer: no version brings them.
-const KEPT: [&str; 11] = ["OLD", "NEXT", "APPS", "START.TXT", "STORE.TXT", "ZSTORE.TXT", "UPDATE.TXT", "SYSTEM.TXT", "KERNELA.EFI", "KERNELB.EFI", "LOCALCA.PEM"];
+const KEPT: [&str; 12] = ["LISTS.TXT", "OLD", "NEXT", "APPS", "START.TXT", "STORE.TXT", "ZSTORE.TXT", "UPDATE.TXT", "SYSTEM.TXT", "KERNELA.EFI", "KERNELB.EFI", "LOCALCA.PEM"];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {

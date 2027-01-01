@@ -453,7 +453,7 @@ fn build_lists(l: &mut Lists) {
     };
     l.feeds.push(Feed { name: "Trackers", source, updated, entries: l.trackers.len(), ok });
     // Bad addresses.
-    let mut feed = Feed { name: "Malware addresses", source: String::from("none: run `python tools/zarus.py feeds` on the PC"), updated: String::new(), entries: 0, ok: false };
+    let mut feed = Feed { name: "Malware addresses", source: String::from("none yet: tap Update Now"), updated: String::new(), entries: 0, ok: false };
     if let Some(b) = get(THREATIP) {
         let t = String::from_utf8_lossy(b);
         for e in entries(&t) {
@@ -467,7 +467,7 @@ fn build_lists(l: &mut Lists) {
     }
     l.feeds.push(feed);
     // Bad names.
-    let mut feed = Feed { name: "Malware sites", source: String::from("none: run `python tools/zarus.py feeds` on the PC"), updated: String::new(), entries: 0, ok: false };
+    let mut feed = Feed { name: "Malware sites", source: String::from("none yet: tap Update Now"), updated: String::new(), entries: 0, ok: false };
     if let Some(b) = get(THREATDN) {
         if b.starts_with(b"# LZDH1\n") {
             // Compact form: text header up to "#END\n", padding to 8 bytes, hashes.
@@ -1309,10 +1309,9 @@ pub fn feeds() -> Vec<Feed> {
     .collect()
 }
 
-/// "Update now": the lists come over HTTPS from Spamhaus, abuse.ch and GitHub, which
-/// this OS can't speak yet, so the PC fetches them (its `zarus.py serve` runs `feeds`
-/// and `rules`) and the network thread copies them over; progress shows on the page
-/// (net::lists_status). Err: it can't start (no PC connected).
+/// "Update now": the signed lists come over the internet (listsync.rs), or from the PC this
+/// system is made on, when it is connected (its `zarus.py serve` runs `feeds` and `rules`);
+/// progress shows on the page (net::lists_status).
 pub fn update_now() -> Result<(), String> {
     crate::net::request_lists_update()
 }
@@ -1333,7 +1332,7 @@ pub fn threat_summary() -> String {
     let (ip, dn) = (f.iter().find(|f| f.name == "Malware addresses"), f.iter().find(|f| f.name == "Malware sites"));
     let n = |f: Option<&Feed>| f.map_or(0, |f| f.entries);
     if n(ip) + n(dn) == 0 {
-        return String::from("No threat lists yet: they arrive with the next system update");
+        return String::from("No threat lists yet: tap Update Now");
     }
     let when = ip.into_iter().chain(dn).map(|f| f.updated.as_str()).filter(|u| !u.is_empty()).max().unwrap_or("?");
     format!("{} malware addresses and {} malware sites, updated {when} UTC", n(ip), n(dn))

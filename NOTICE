@@ -14,6 +14,32 @@ Lesser General Public License 2.1 or later: apps/winegui/COPYING.LIB. The DLL co
 portions of this software are copyright (C) The FreeType Project (www.freetype.org). All
 rights reserved.
 
+The cameras' driver (apps/camdrv, built as apps/bin/camdrv.exe, on the disk as
+\ZARUS\CAMDRV.EXE) is a program of its own, made from Linux's drivers and under the GNU
+General Public License, version 2 only: apps/camdrv/COPYING. Whose work it is made from is in
+apps/camdrv/README.md and its source files, which lie beside it on the disk (\ZARUS\CAMDRV).
+
+The lists of malware, its servers and its sites are other people's work, each under a licence
+that lets everybody pass it on. They aren't in this repository: they come with the USB image
+and with Update Now, and \ZARUS\LISTS\LICENSES.TXT beside them says whose they are.
+
+The Wi-Fi driver (src/wifi.rs) is modelled on Linux's ath10k
+(drivers/net/wireless/ath/ath10k), ISC License:
+
+Copyright (c) 2005-2011 Atheros Communications Inc.
+Copyright (c) 2011-2017 Qualcomm Atheros, Inc.
+Copyright (c) 2018-2019, The Linux Foundation. All rights reserved.
+Copyright (c) 2021-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+Permission to use, copy, modify, and/or distribute this software for any purpose with or
+without fee is hereby granted, provided that the above copyright notice and this permission
+notice appear in all copies.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL
+THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY
+DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
+CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
+OR PERFORMANCE OF THIS SOFTWARE.
+
 assets/cacerts.pem is Mozilla's list of certificate authorities, Mozilla Public License 2.0.
 
 Parts of the touch input code (src/gesture.rs) and the animation springs

@@ -63,6 +63,8 @@ pub struct Thread {
     /// moved by that (`enqueue`).
     rank: Rank,
     turn: u64,
+    /// It has, or waits for, something the disk needs (`held`), also while it sleeps.
+    held: u32,
 }
 
 /// One thread as Activity Monitor sees it.
@@ -182,7 +184,7 @@ pub fn init() {
 
 /// Turn the code currently running on this CPU into its idle thread.
 pub fn init_cpu(cpu: usize) {
-    let idle = Box::new(Thread { id: 0, rsp: 0, stack: None, state: State::Ready, idle: true, cr3: 0, rsp0: 0, gs_base: 0, shadow: 0, name: "Idle", title: "", line: 0, run_tsc: 0, since: time::rdtsc(), runs: 0, exact: false, lazy: 0, rank: Rank::Soon, turn: 0 });
+    let idle = Box::new(Thread { id: 0, rsp: 0, stack: None, state: State::Ready, idle: true, cr3: 0, rsp0: 0, gs_base: 0, shadow: 0, name: "Idle", title: "", line: 0, run_tsc: 0, since: time::rdtsc(), runs: 0, exact: false, lazy: 0, rank: Rank::Soon, turn: 0, held: 0 });
     CPUS[cpu].lock().current = Some(idle);
 }
 
@@ -533,12 +535,19 @@ pub fn loaded_anywhere(cr3: u64) -> bool {
     LOADED.iter().any(|l| l.load(Ordering::SeqCst) == cr3)
 }
 
-/// Is every thread of address space `cr3` asleep, and has no processor it loaded?
+/// The calling thread has or waits for something the disk needs (`on`), or no longer: its
+/// program isn't stopped then (`all_asleep`). Calls may be nested.
+pub fn held(on: bool) {
+    interrupts::without_interrupts(|| with_current(|t| t.held = if on { t.held + 1 } else { t.held.saturating_sub(1) }));
+}
+
+/// Is every thread of address space `cr3` asleep, with nothing the disk needs, and has no
+/// processor it loaded?
 pub fn all_asleep(cr3: u64) -> bool {
     interrupts::without_interrupts(|| {
         // (One leaving a processor is in the queues before the next is loaded there.)
         let g = QUEUES.lock();
-        !loaded_anywhere(cr3) && g.as_ref().is_some_and(|q| q.ready.iter().all(|t| t.cr3 != cr3))
+        !loaded_anywhere(cr3) && g.as_ref().is_some_and(|q| q.ready.iter().all(|t| t.cr3 != cr3) && q.sleeping.iter().all(|t| t.cr3 != cr3 || t.held == 0))
     })
 }
 
@@ -684,9 +693,14 @@ pub fn threads() -> (Vec<ThreadInfo>, u64, u64) {
     };
     let mut idle = 0;
     let now = interrupts::without_interrupts(|| {
+        // All of them held until the queues are read too: a thread that changed places in
+        // between was missed (and seemed to take a whole processor at the next look) or
+        // counted twice. (Nobody waits for one of these with the queues locked.)
+        // Not a `Vec`: nothing is allocated with these held.
+        let online = smp::online();
+        let cpus: [_; MAX_CPUS] = core::array::from_fn(|c| (c < online).then(|| CPUS[c].lock()));
         let now = time::rdtsc();
-        for c in 0..smp::online().min(MAX_CPUS) {
-            let cpu = CPUS[c].lock();
+        for cpu in cpus.iter().flatten() {
             if let Some(t) = cpu.current.as_ref() {
                 if t.idle {
                     idle += t.run_tsc + now.saturating_sub(t.since);
@@ -873,7 +887,7 @@ fn spawn_inner(stack_size: u64, name: &'static str, line: u32, f: impl FnOnce() 
     }
 
     let id = NEXT_ID.fetch_add(1, Ordering::SeqCst);
-    let thread = Box::new(Thread { id, rsp: fx, stack: Some(stack), state: State::Ready, idle: false, cr3: 0, rsp0: 0, gs_base: 0, shadow: 0, name, title: "", line, run_tsc: 0, since: 0, runs: 0, exact: false, lazy: 0, rank: Rank::Soon, turn: 0 });
+    let thread = Box::new(Thread { id, rsp: fx, stack: Some(stack), state: State::Ready, idle: false, cr3: 0, rsp0: 0, gs_base: 0, shadow: 0, name, title: "", line, run_tsc: 0, since: 0, runs: 0, exact: false, lazy: 0, rank: Rank::Soon, turn: 0, held: 0 });
     ALIVE.fetch_add(1, Ordering::SeqCst);
     interrupts::without_interrupts(|| {
         enqueue(QUEUES.lock().as_mut().expect("scheduler not initialised"), thread, true, false);

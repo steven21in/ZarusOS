@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::{avscan, malscan, ransom};
-use super::super::codes::avpage::{QUICK, FULL, STOP, UPDATE, CLEAR, SW_CHECK, SW_RANSOM, SW_NOTIFY, SHOW_HISTORY, DELETE, PRIVACY, FOLDER};
+use super::super::codes::avpage::{QUICK, FULL, STOP, UPDATE, CLEAR, SW_CHECK, SW_RANSOM, SW_NOTIFY, SW_DAILY, SHOW_HISTORY, DELETE, PRIVACY, FOLDER};
 
 // Touch codes inside `Target::Set`.
 pub(in super::super) const FIRST: u16 = 20920;
@@ -83,6 +83,7 @@ pub(in super::super) fn tap(d: &mut Desk, code: u16) {
             }
         }
         SW_NOTIFY => flip(&avscan::NOTIFY),
+        SW_DAILY => flip(&crate::listsync::DAILY),
         SHOW_HISTORY => set_tab(T_HISTORY),
         PRIVACY => {
             super::super::set_page(P_PRIVACY);

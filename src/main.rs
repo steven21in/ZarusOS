@@ -74,12 +74,14 @@ mod shell;
 mod swap;
 mod syslog;
 mod sysupdate;
+mod listsync;
 mod term;
 mod thermal;
 mod i2c_hid;
 mod icons;
 mod idle;
 mod input;
+mod line;
 mod interrupts;
 mod ish;
 mod memory;
@@ -345,6 +347,7 @@ extern "sysv64" fn kernel_main() -> ! {
     apic::start_timer();
     safeupdate::start();
     sysupdate::start();
+    listsync::start();
     safeupdate::test_crash(b'3');
     drivers::start(info);
     sched::idle_loop()

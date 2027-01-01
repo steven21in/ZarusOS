@@ -9543,7 +9543,7 @@ pub fn net_demo() {
     let tap = |code: u16| {
         let mut g = DESK.lock();
         if let Some(d) = g.as_mut() {
-            netapps::tap(d, settings::PAGE.load(Ordering::Relaxed) == settings::P_WIFI, code);
+            netapps::tap(d, settings::PAGE.load(Ordering::Relaxed) == settings::codes::settings::P_WIFI, code);
         }
     };
     let steps: [&dyn Fn(); 10] = [

@@ -160,6 +160,9 @@ parts! {
         fn feeds() -> [crate::firewall::Feed; 2];
         fn root_count() -> Option<usize>;
     }
+    mod listsync (crate::listsync) {
+        dials { DAILY: AtomicU8 }
+    }
     mod net (crate::net) {
         fn lists_status() -> (bool, String, bool);
     }

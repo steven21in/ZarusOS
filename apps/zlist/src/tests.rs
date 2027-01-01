@@ -177,3 +177,42 @@ fn files_only_where_they_belong() {
     }
     assert!(system::read(&SYSTEM.replace("pack 12", "pack 13")).is_none());
 }
+
+// ---- the protection lists ----
+
+const LISTS: &str = "number 3\ndate 2027-01-12\nlater-thing x\nfile RULES.BIN 5 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824 https://x/r\nfile LATER.BIN 5 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824 https://x/l\n";
+
+fn lists_made(by: u8, head: &str, body: &str) -> Vec<u8> {
+    let sig = pair(by).sk.sign(lists::message(body.as_bytes()), None);
+    format!("{}\n{head}sig {}\n--\n{body}", lists::FIRST_LINE, hex(&*sig)).into_bytes()
+}
+
+#[test]
+fn good_lists() {
+    let d = lists_made(1, "", LISTS);
+    let open = |d: &[u8], t: Trust| lists::open(d, &pair(9).pk, &t);
+    let (l, t) = open(&d, trust(1, 1, 3)).unwrap();
+    // (A file it doesn't know is never written anywhere.)
+    assert_eq!((l.number, t.list, l.files.len(), l.files[0].name, l.files[0].size), (3, 3, 1, "RULES.BIN", 5));
+    assert_eq!(open(&d, trust(1, 1, 4)), Err(Refused::Old));
+    for k in 0..d.len() {
+        let mut bad = d.clone();
+        bad[k] ^= 1;
+        assert!(open(&bad, trust(1, 1, 0)).is_err(), "byte {k}");
+        assert!(open(&d[..k], trust(1, 1, 0)).is_err(), "cut at {k}");
+    }
+    // The reserve key names another everyday key, and numbers begin anew.
+    let (_, t) = open(&lists_made(2, &new_key(9, 2, 2), LISTS), trust(1, 1, 100)).unwrap();
+    assert_eq!((t.key_number, t.list), (2, 3));
+}
+
+#[test]
+fn only_what_was_signed_as_protection_lists() {
+    let sig = pair(1).sk.sign(list_message(LISTS.as_bytes()), None);
+    let d = format!("{}\nsig {}\n--\n{LISTS}", lists::FIRST_LINE, hex(&*sig));
+    assert_eq!(lists::open(d.as_bytes(), &pair(9).pk, &trust(1, 1, 0)), Err(Refused::Signature));
+    assert!(open_it(&lists_made(1, "", LISTS), trust(1, 1, 0)).is_err());
+    for bad in [LISTS.replace("BIN 5", "BIN 0"), LISTS.replace("BIN 5", "BIN 999999999"), LISTS.replace("LATER", "RULES"), String::from("number 3\n")] {
+        assert!(lists::read(&bad).is_none(), "{bad}");
+    }
+}

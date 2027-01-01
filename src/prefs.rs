@@ -38,7 +38,7 @@ pub const UNTIL: [u8; 4] = [5, 6, 7, 8];
 const WARMTH: [[u32; 3]; 4] = [[256, 230, 200], [256, 208, 160], [256, 184, 116], [256, 160, 72]];
 
 /// Name in the file, the value, how many choices it has.
-static ALL: [(&str, &AtomicU8, u8); 36] = [
+static ALL: [(&str, &AtomicU8, u8); 37] = [
     ("clock12", &CLOCK12, 2),
     ("date", &DATE, 3),
     ("lock-clock", &LOCK_STYLE, 3),
@@ -68,6 +68,7 @@ static ALL: [(&str, &AtomicU8, u8); 36] = [
     ("malware-check", &crate::malscan::ON, 2),
     ("ransomware-guard", &crate::ransom::ON, 2),
     ("malware-notify", &crate::avscan::NOTIFY, 2),
+    ("malware-daily", &crate::listsync::DAILY, 2),
     ("suggest-words", &crate::typing::SUGGEST, 2),
     ("correct-words", &crate::typing::CORRECT, 2),
     ("learn-words", &crate::typing::LEARN, 2),
