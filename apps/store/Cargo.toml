@@ -24,7 +24,7 @@ miniz_oxide = { version = "0.8", default-features = false, features = ["with-all
 lzapp = { path = "../lzapp" }
 # Safe connections, as in apps/player.
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
-rustls-rustcrypto = { version = "0.0.2-alpha", default-features = false, features = ["std", "tls12"] }
+rustls-rustcrypto = { version = "0.1.0-pre.0", default-features = false, features = ["std", "tls12"] }
 webpki-roots = "1"
 zune-jpeg = { version = "0.4", default-features = false, features = ["x86"] }
 zune-png = { version = "0.4", default-features = false, features = ["sse"] }
