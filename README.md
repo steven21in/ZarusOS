@@ -289,6 +289,8 @@ there was to pick from. `sound chime` plays it, `sound chime off` keeps start-up
 
 `python3 tools/mkimage.py --download` makes `target/zarus-os-VERSION.iso` (and a .zip of it to download), which anyone can write to a stick with
 Rufus or balenaEtcher, try, and install from inside the system. [INSTALL.md](INSTALL.md) is the guide for them.
+With `--update` it also makes `zarus-os-VERSION-update.zip`: unpacked onto a stick that has Zarus OS already, replacing the
+files there, it brings the new version and leaves settings, files and installed apps alone.
 It fetches about 60 MB the first time (block lists, Face ID's networks). The kernel in it has no
 development console. `python3 tools/imagetest.py` tests such a file in QEMU, with an emulated drive that has
 Windows' partitions on it.
