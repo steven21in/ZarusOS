@@ -269,7 +269,8 @@ pub(super) fn tick(d: &mut Desk) {
     let page = PAGE.load(Ordering::Relaxed);
     let due = match (embedded_app(page), page) {
         (Some(3), _) => faceapp::due(),
-        (Some(_), _) => netapps::due(),
+        // (Under a scrolling finger the list stands still.)
+        (Some(_), _) => !d.pressed.iter().any(|p| matches!(p, Some(Target::Scroll(_)))) && netapps::due(),
         (_, P_PRIVACY) => crate::privacy::GENERATION.load(Ordering::Relaxed) != PV_SHOWN.load(Ordering::Relaxed),
         (_, P_FIREWALL) => fwpage::wants_redraw() || setpages::due(d, page),
         (_, P_ANTIVIRUS) => setpages::avpage::wants_redraw() || setpages::due(d, page),

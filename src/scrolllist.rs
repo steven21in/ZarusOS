@@ -21,6 +21,9 @@ use spin::Mutex;
 /// List ids.
 pub(super) const APPS: u8 = 0;
 pub(super) const SECTIONS: u8 = 1;
+/// Settings: the networks or devices heard (one page or the other).
+#[allow(dead_code)]
+pub(super) const RADIO: u8 = 2;
 pub(super) const FIREWALL: u8 = 3;
 pub(super) const ACTIVITY: u8 = 4;
 pub(super) const LOG: u8 = 5;

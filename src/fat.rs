@@ -468,14 +468,24 @@ impl Volume {
             let (lba, off) = self.fat_lba(0, c);
             sectors.entry(lba - self.start - self.reserved).or_default().push((off, v));
         }
-        for (rel, changes) in sectors {
+        // Blocks next to each other go in one write: on a cheap stick one block takes as long
+        // as a hundred. (The swap file's chain alone is 2,048 of them, in each copy.)
+        let mut left = sectors.into_iter().peekable();
+        while let Some((from, changes)) = left.next() {
+            let mut run = vec![changes];
+            while run.len() < 64 && left.peek().is_some_and(|n| n.0 == from + run.len() as u64) {
+                run.extend(left.next().map(|n| n.1));
+            }
             for copy in 0..self.fats {
-                let lba = self.start + self.reserved + copy * self.fat_size + rel;
-                let mut s = table::blocks(self.disk, lba, 1)?;
-                for &(off, v) in &changes {
-                    let old = le32(&s, off) as u32;
-                    let new = (old & 0xF000_0000) | (v & 0x0FFF_FFFF);
-                    s[off..off + 4].copy_from_slice(&new.to_le_bytes());
+                let lba = self.start + self.reserved + copy * self.fat_size + from;
+                let mut s = table::blocks(self.disk, lba, run.len())?;
+                for (i, changes) in run.iter().enumerate() {
+                    for &(off, v) in changes {
+                        let off = i * 512 + off;
+                        let old = le32(&s, off) as u32;
+                        let new = (old & 0xF000_0000) | (v & 0x0FFF_FFFF);
+                        s[off..off + 4].copy_from_slice(&new.to_le_bytes());
+                    }
                 }
                 write(self.disk, lba, &s)?;
             }

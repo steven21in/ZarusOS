@@ -212,7 +212,13 @@ impl App {
             c.text(x, y, &l, self.s(23), false, 0xDDE0E8);
             y += self.s(32);
         }
-        self.draw_action(c, n, rect(x, r.y + self.s(244), self.s(300), self.s(52)), false);
+        let mut bx = x;
+        if let Some(w) = self.coming(&i.id) {
+            let side = self.s(80);
+            self.draw_gauge(c, rect(x, r.y + self.s(230), side, side), &w);
+            bx += side + self.s(18);
+        }
+        self.draw_action(c, n, rect(bx, r.y + self.s(244), self.s(300), self.s(52)), false);
         r.bottom()
     }
 
@@ -232,7 +238,15 @@ impl App {
             let side = self.s(72);
             self.draw_icon(c, &i, b.x + g, b.y + (h - side) / 2, side);
             let x = b.x + g + side + self.s(18);
-            let end = self.draw_action(c, n, rect(b.right() - g - self.s(230), b.y + (h - self.s(52)) / 2, self.s(230), self.s(52)), true);
+            let end = if let Some(w) = self.coming(&i.id) {
+                // (Stop is on its page: no room here.)
+                let side = self.s(80);
+                let at = rect(b.right() - g - side, b.y + (h - side) / 2, side, side);
+                self.draw_gauge(c, at, &w);
+                at.x
+            } else {
+                self.draw_action(c, n, rect(b.right() - g - self.s(230), b.y + (h - self.s(52)) / 2, self.s(230), self.s(52)), true)
+            };
             let room = end - x - self.s(16);
             c.line(rect(x, b.y + self.s(24), room, self.s(30)), &i.name, self.s(23), true, TEXT);
             let (line, ink) = self.under_name(&i);
@@ -246,8 +260,8 @@ impl App {
         if let Some(e) = self.errors.get(&i.id) {
             return (e.clone(), RED);
         }
-        match self.fetch.app(&i.id) {
-            Some((at, size)) => (progress(at, size), DIM),
+        match self.coming(&i.id) {
+            Some(w) => (short(&w), DIM),
             None if !i.obstacle.is_empty() && !i.here.is_empty() && i.newer => (i.obstacle.clone(), DIM),
             None => (i.line.clone(), DIM),
         }
@@ -321,7 +335,7 @@ impl App {
         // (What it needs comes with it.)
         let also = self.apps.items.iter().find(|o| !i.needs.is_empty() && o.id == i.needs).map_or((0, 0), |o| (o.size, o.room));
         let note = match self.fetch.app(&i.id) {
-            Some((at, size)) => progress(at, size),
+            Some(_) => String::new(),
             None if i.can_update() => format!("{}, you have {}", model::size(i.size), i.here),
             None if i.can_install() && i.room > 0 => format!("{} to download, {} on the drive", model::size(i.size + also.0), model::size(i.room + also.1)),
             None if i.can_install() => model::size(i.size + also.0),
@@ -346,6 +360,9 @@ impl App {
         if let Some(e) = self.errors.get(&i.id).cloned() {
             c.line(rect(r.x, y, r.w, self.s(30)), &e, self.s(22), false, RED);
             y += self.s(46);
+        }
+        if let Some(w) = self.coming(&i.id) {
+            y = self.draw_coming(c, rect(r.x, y, r.w, self.s(124)), &i, &w) + self.s(24);
         }
         y = self.draw_shots(c, rect(r.x, y, r.w, self.s(290)), &i);
         for t in &i.about {
@@ -392,6 +409,57 @@ impl App {
             c.right_text(l, &v, self.s(21), false, TEXT);
         }
         nb.bottom().max(fb.bottom())
+    }
+
+    /// On an app's page while it comes: how far it is, and what is being fetched.
+    fn draw_coming(&mut self, c: &mut Canvas, r: Rect, i: &Item, w: &Coming) -> i32 {
+        c.round(r, self.s(18), CARD);
+        let pad = self.s(24);
+        let what = match w {
+            _ if w.size == 0 => "Waiting for the others...".into(),
+            _ if w.checks => format!("Checking {}...", w.name),
+            _ => format!("Downloading {}", w.name),
+        };
+        // (In a narrow window what matters most stays: which part, and how much.)
+        let pw = self.s(90);
+        let room = r.w - 2 * pad;
+        let what = match w.step {
+            1 | 2 if w.size > 0 => {
+                let long = format!("{what} ({} of 2)", w.step);
+                if c.fonts.width(&long, self.s(24), true) <= room - pw { long } else { format!("{} ({} of 2)", w.name, w.step) }
+            }
+            _ => what,
+        };
+        let left = self.time_left(w).filter(|_| !w.checks).map_or(String::new(), |t| format!(", {t}"));
+        let much = if w.size > 0 { format!("{}{left}", amount(w.at, w.size)) } else { String::new() };
+        let why = match w.step {
+            1 => format!("{} needs it, and comes right after.", i.name),
+            _ => String::new(),
+        };
+        let both = [&*much, &*why].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". ");
+        let under = if much.is_empty() || c.fonts.width(&both, self.s(21), false) <= room { both } else { much };
+        c.line(rect(r.x + pad, r.y + self.s(16), room - pw, self.s(32)), &what, self.s(24), true, TEXT);
+        c.right_text(rect(r.x, r.y + self.s(16), r.w - pad, self.s(32)), &format!("{}%", w.percent()), self.s(26), true, TEXT);
+        let bar = rect(r.x + pad, r.y + self.s(58), room, self.s(14));
+        c.round(bar, bar.h / 2, GREY);
+        let bw = (bar.w as u64 * w.at.min(w.size) / w.size.max(1)) as i32;
+        if bw > 0 {
+            c.round(rect(bar.x, bar.y, bw.max(bar.h), bar.h), bar.h / 2, ACCENT);
+        }
+        c.line(rect(bar.x, bar.bottom() + self.s(9), bar.w, self.s(30)), &under, self.s(21), false, DIM);
+        r.bottom()
+    }
+
+    /// A ring that fills, with the percentage in its centre.
+    fn draw_gauge(&mut self, c: &mut Canvas, r: Rect, w: &Coming) {
+        let thick = (r.w as f32 * 0.09).max(4.0);
+        let part = if w.size == 0 { 0.0 } else { w.at.min(w.size) as f32 / w.size as f32 };
+        arc(c, r, thick, 1.0, GREY);
+        if part > 0.0 {
+            arc(c, r, thick, part, ACCENT);
+        }
+        let t = if w.size == 0 { "...".into() } else { format!("{}%", w.percent()) };
+        c.centred(r, &t, r.w * 27 / 100, true, TEXT);
     }
 
     fn draw_shots(&mut self, c: &mut Canvas, r: Rect, i: &Item) -> i32 {
@@ -481,32 +549,32 @@ impl App {
                 self.button(c, rect(place.right() - w, place.y, w, bh), &Button { text: t, strong: false, act: Act::Before(n) });
                 place.right() - w
             } else {
-                self.draw_action(c, n, place, true)
+                let at = self.draw_action(c, n, place, true);
+                match self.coming(&i.id) {
+                    Some(w) => {
+                        let side = self.s(84);
+                        let r = rect(at - side - self.s(20), b.y + (b.h - side) / 2, side, side);
+                        self.draw_gauge(c, r, &w);
+                        r.x
+                    }
+                    None => at,
+                }
             };
             let x = b.x + g + side + self.s(18);
             let room = end - x - self.s(18);
-            let coming = self.fetch.app(&i.id);
+            let coming = self.coming(&i.id);
             let news = i.news.first().map(|t| format!("{}. ", t.trim_end_matches('.'))).unwrap_or_default();
             let (t, ink) = match self.errors.get(&i.id) {
                 Some(e) => (e.clone(), RED),
+                None if coming.is_some() => (coming.as_ref().map_or(String::new(), short), DIM),
                 None if back && i.waits() => (format!("{} is still open as {}. Close it and open it again for {}.", i.name, i.runs, i.here), DIM),
                 None if !back && !i.runs.is_empty() => (format!("{news}{} is open, so it updates when you close it.", i.name), DIM),
                 None => (news, DIM),
             };
-            let ty = b.y + if coming.is_some() { self.s(14) } else if t.is_empty() { self.s(44) } else { self.s(27) };
+            let ty = b.y + if t.is_empty() { self.s(44) } else { self.s(27) };
             let at = c.text(x, ty, &i.name, self.s(23), true, TEXT) + self.s(8);
             let v = if back { format!("{}, {}", i.here, model::day(&i.when)) } else { format!("{} to {}", i.here, i.version) };
             c.line(rect(at, ty, x + room - at, self.s(28)), &v, self.s(20), false, DIM);
-            if let Some((at, size)) = coming {
-                let bar = rect(x, b.y + self.s(54), room, self.s(8));
-                c.round(bar, bar.h / 2, GREY);
-                let w = (bar.w as u64 * at / size.max(1)) as i32;
-                if w > bar.h {
-                    c.round(rect(bar.x, bar.y, w.min(bar.w), bar.h), bar.h / 2, ACCENT);
-                }
-                c.line(rect(x, b.y + self.s(72), room, self.s(28)), &progress(at, size), self.s(20), false, DIM);
-                continue;
-            }
             c.line(rect(x, b.y + self.s(60), room, self.s(28)), &t, self.s(20), false, ink);
         }
         r.y + r.h * which.len() as i32
@@ -603,15 +671,51 @@ impl App {
     }
 }
 
-/// "Downloading, 1.1 of 1.7 MB".
-fn progress(at: u64, size: u64) -> String {
-    if size == 0 {
-        return "Waiting for the others...".into();
+/// Under an app's name while it comes: "Downloading, 1.1 of 1.7 MB".
+fn short(w: &Coming) -> String {
+    match w {
+        _ if w.size == 0 => "Waiting for the others...".into(),
+        _ if w.checks => "Checking...".into(),
+        _ if w.step == 1 => format!("{} first (1 of 2)", w.name),
+        _ => format!("Downloading, {}", amount(w.at, w.size)),
     }
-    if at >= size {
-        return "Checking...".into();
-    }
+}
+
+/// "1.1 of 1.7 MB".
+fn amount(at: u64, size: u64) -> String {
     let (a, b) = (model::size(at), model::size(size));
     let a = if a.ends_with(&b[b.len() - 2..]) { a[..a.len() - 3].to_string() } else { a };
-    format!("Downloading, {a} of {b}")
+    format!("{a} of {b}")
+}
+
+/// A ring just inside `r`, `thick` wide, drawn clockwise from the top for `part` of its round,
+/// with round ends.
+fn arc(c: &mut Canvas, r: Rect, thick: f32, part: f32, ink: u32) {
+    let ink = crate::look::paper(ink);
+    let (cx, cy) = (r.w as f32 / 2.0, r.h as f32 / 2.0);
+    let mid = cx - thick / 2.0;
+    let turn = part * core::f32::consts::TAU;
+    let (ex, ey) = (cx + mid * turn.sin(), cy - mid * turn.cos());
+    for j in 0..r.h {
+        for i in 0..r.w {
+            let (x, y) = (i as f32 + 0.5, j as f32 + 0.5);
+            let (dx, dy) = (x - cx, y - cy);
+            let far = (dx * dx + dy * dy).sqrt();
+            // How far outside the ring: of its round, or of an end.
+            let mut out = (far - mid).abs();
+            if out > thick / 2.0 + 1.0 {
+                continue;
+            }
+            let mut at = dx.atan2(-dy);
+            if at < 0.0 {
+                at += core::f32::consts::TAU;
+            }
+            if part < 1.0 && at > turn {
+                let end = |ax: f32, ay: f32| ((x - ax) * (x - ax) + (y - ay) * (y - ay)).sqrt();
+                out = end(cx, cy - mid).min(end(ex, ey));
+            }
+            let cover = (thick / 2.0 - out + 0.5).clamp(0.0, 1.0);
+            c.wash(rect(r.x + i, r.y + j, 1, 1), ink, (cover * 256.0) as u32);
+        }
+    }
 }

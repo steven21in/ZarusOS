@@ -19,7 +19,7 @@ use alloc::vec::Vec;
 use spin::Mutex;
 
 /// (`job_ms` is how long nothing may come: every piece starts it again.)
-pub static GET: Helper = Helper::new(Def { file: sysfiles::UPDATER, word: "updater", tag: "[update]", idle_ms: 20_000, job_ms: 60_000, per_second: 1 << 20, source: |_| None });
+pub static GET: Helper = Helper::new(Def { file: sysfiles::UPDATER, word: "updater", tag: "[update]", idle_ms: 20_000, busy: || false, job_ms: 60_000, per_second: 1 << 20, source: |_| None });
 
 const FETCH: u64 = 1;
 /// Why the last call said no.

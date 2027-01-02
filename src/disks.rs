@@ -17,10 +17,30 @@ fn note(what: usize, blocks: u64) {
     COUNTS[what + 1].fetch_add(blocks, Ordering::Relaxed);
 }
 
+/// What programs saved: folder -> (saves, bytes).
+static SAVED: spin::Mutex<alloc::collections::BTreeMap<String, (u32, u64)>> = spin::Mutex::new(alloc::collections::BTreeMap::new());
+
+/// A program's file was saved (`stick files` shows the folders with the most).
+pub fn note_save(path: &str, bytes: usize) {
+    let folder = path.rsplit_once('\\').map_or("", |p| p.0);
+    let mut m = SAVED.lock();
+    if m.len() < 2000 || m.contains_key(folder) {
+        let e = m.entry(String::from(folder)).or_default();
+        *e = (e.0 + 1, e.1 + bytes as u64);
+    }
+}
+
+/// `stick files`: the folders that most was saved in.
+pub fn saves() -> Vec<String> {
+    let mut all: Vec<(u64, u32, String)> = SAVED.lock().iter().map(|(f, &(n, b))| (b, n, f.clone())).collect();
+    all.sort_unstable_by(|a, b| b.cmp(a));
+    all.into_iter().take(15).map(|(b, n, f)| alloc::format!("{:>8} KiB in {n:>5} saves  \\{f}", b / 1024)).collect()
+}
+
 /// What was read and written since the start.
 pub fn traffic() -> String {
     let [r, rb, w, wb] = [0, 1, 2, 3].map(|i| COUNTS[i].load(Ordering::Relaxed));
-    alloc::format!("{r} reads ({} KiB), {w} writes ({} KiB) since the start", rb / 2, wb / 2)
+    alloc::format!("{r} reads ({} KiB), {w} writes ({} KiB) since the start; longest wait for a USB drive {} ms", rb / 2, wb / 2, crate::usbstorage::longest_ms())
 }
 
 pub fn read(disk: usize, lba: u64, count: usize) -> Result<Vec<u8>, String> {
@@ -28,11 +48,11 @@ pub fn read(disk: usize, lba: u64, count: usize) -> Result<Vec<u8>, String> {
     if disk == SSD {
         return crate::nvme::part_read(lba, count);
     }
-    // (In pieces: the keyboard, Bluetooth and other programs get their turn in between.)
+    // (In pieces: other programs get their turn in between.)
     let mut out = Vec::with_capacity(count * 512);
     for at in (0..count).step_by(PIECE) {
         let n = PIECE.min(count - at);
-        out.append(&mut on_usb(disk, |d, c| d.read(c, lba + at as u64, n))?);
+        out.append(&mut crate::usbstorage::read(disk, lba + at as u64, n)?);
     }
     Ok(out)
 }
@@ -40,21 +60,17 @@ pub fn read(disk: usize, lba: u64, count: usize) -> Result<Vec<u8>, String> {
 /// Blocks a USB drive reads or writes in one turn.
 const PIECE: usize = 128;
 
-fn on_usb<R>(disk: usize, f: impl FnOnce(&mut crate::usbstorage::Disk, &mut crate::xhci::Controller) -> Result<R, String>) -> Result<R, String> {
-    crate::usbstorage::with_disk(disk, f).unwrap_or_else(|| Err(String::from("no such disk")))
-}
-
 pub fn write(disk: usize, lba: u64, data: &[u8]) -> Result<(), String> {
     note(2, data.len() as u64 / 512);
     if disk == SSD {
         return crate::nvme::part_write(lba, data);
     }
     if data.len() <= PIECE * 512 {
-        return on_usb(disk, |d, c| d.write(c, lba, data));
+        return crate::usbstorage::write(disk, lba, data);
     }
     let block = block_size(disk).unwrap_or(512);
     for (i, part) in data.chunks(PIECE * block).enumerate() {
-        on_usb(disk, |d, c| d.write(c, lba + (i * PIECE) as u64, part))?;
+        crate::usbstorage::write(disk, lba + (i * PIECE) as u64, part)?;
     }
     Ok(())
 }
@@ -63,7 +79,7 @@ pub fn block_size(disk: usize) -> Option<usize> {
     if disk == SSD {
         return crate::nvme::part_blocks().map(|_| 512);
     }
-    crate::usbstorage::with_disk(disk, |d, _| d.block_size)
+    crate::usbstorage::facts(disk).map(|f| f.0)
 }
 
 /// (name, size in blocks)
@@ -71,7 +87,7 @@ pub fn describe(disk: usize) -> Option<(String, u64)> {
     if disk == SSD {
         return crate::nvme::part_blocks().map(|b| (String::from("Zarus OS (SSD)"), b));
     }
-    crate::usbstorage::with_disk(disk, |d, _| (d.name.clone(), d.blocks))
+    crate::usbstorage::facts(disk).map(|f| (f.2, f.1))
 }
 
 /// Every disk there is: USB ones, then the SSD partition once it passed its checks.

@@ -13,7 +13,7 @@ const RULES: u64 = 1;
 const ROOTS: u64 = 2;
 
 /// (It does 60 MB a second on a fast PC; an emulator needs far longer.)
-pub static SCANNER: Helper = Helper::new(Def { file: sysfiles::SCANNER, word: "scanner", tag: "[malscan]", idle_ms: 30_000, job_ms: 30_000, per_second: 256 << 10, source });
+pub static SCANNER: Helper = Helper::new(Def { file: sysfiles::SCANNER, word: "scanner", tag: "[malscan]", idle_ms: 30_000, busy: || false, job_ms: 30_000, per_second: 256 << 10, source });
 
 fn source(what: u64) -> Option<Source> {
     match what {

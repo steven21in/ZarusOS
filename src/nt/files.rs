@@ -1107,6 +1107,7 @@ pub fn query_volume_information_file(f: &mut NtFrame) -> Status {
         3 => {
             // FILE_FS_SIZE_INFORMATION: units in all, free; sectors a unit, bytes a sector
             let (total, free) = crate::user::files::space().unwrap_or((0, 0));
+            let free = live::room_in(&file.path).map_or(free, |room| free.min(room));
             let mut b = (total / 4096).to_le_bytes().to_vec();
             b.extend_from_slice(&(free / 4096).to_le_bytes());
             b.extend_from_slice(&8u32.to_le_bytes());

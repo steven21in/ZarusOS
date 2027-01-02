@@ -816,6 +816,48 @@ MALHASH_RECENT = [
 MALHASH_FULL_HOURS = 12
 
 
+def _fetch_whole(url, tries=5, pause=5):
+    """All of a large file. A connection cut on the way is taken up again where it broke
+    off, if the server can do that and the file is still the same one; else from the start."""
+    import http.client
+    import time
+    import urllib.error
+    import urllib.request
+    got, tag = b"", None
+    for n in range(tries):
+        h = {"User-Agent": "ZarusOS-feeds/1"}
+        if got and tag:
+            h.update({"Range": f"bytes={len(got)}-", "If-Range": tag})
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=300) as r:
+                if r.status != 206 or not (r.headers.get("Content-Range") or "").startswith(f"bytes {len(got)}-"):
+                    got = b""  # (the whole file again)
+                tag = r.headers.get("ETag")
+                if not tag or tag.startswith("W/"):
+                    tag = r.headers.get("Last-Modified")
+                size = r.headers.get("Content-Length")
+                want = len(got) + int(size) if size else None
+                while True:
+                    part = r.read(1 << 20)
+                    if not part:
+                        break
+                    got += part
+            if want is None or len(got) == want:
+                return got
+            why = f"{len(got)} of {want} bytes came"
+        except urllib.error.HTTPError:
+            raise  # (an answer, not a cut: asking again changes nothing)
+        except http.client.IncompleteRead as e:
+            got += e.partial
+            why = "cut off"
+        except OSError as e:
+            why = type(e).__name__
+        if n + 1 < tries:
+            print(f"  (cut off after {len(got) >> 10} KiB, going on: {why})")
+            time.sleep(pause)
+    raise OSError(f"cut off {tries} times, the last time after {len(got) >> 10} KiB")
+
+
 def _sha256_lines(raw):
     """Every 64-hex-digit word in a MalwareBazaar export (text, or a .zip holding it)."""
     import io
@@ -856,7 +898,6 @@ def _malhash_read(path):
 
 def cmd_malhash(dest, now, local=None):
     import datetime
-    import urllib.request
     out = os.path.join(dest, "malhash.bin")
     digests, used, full_at = set(), None, None
     if local:
@@ -880,9 +921,7 @@ def cmd_malhash(dest, now, local=None):
                 url = url.replace("{key}", key)
                 shown = url.replace(key, "<key>")
                 try:
-                    req = urllib.request.Request(url, headers={"User-Agent": "ZarusOS-feeds/1"})
-                    with urllib.request.urlopen(req, timeout=300) as r:
-                        found = _sha256_lines(r.read())
+                    found = _sha256_lines(_fetch_whole(url))
                 except Exception as e:  # noqa: BLE001 - try the next address
                     print(f"  MalwareBazaar: {shown} failed: {str(e).replace(key, '<key>')}")
                     continue

@@ -30,6 +30,7 @@ from updatetest import FONT, HELLO, STARTER, STATE, kernel, read, state_line  # 
 updatetest.OUT = OUT = os.path.join(ROOT, "target", "sysupdatetest")
 WEB = 8124
 AT = f"http://10.0.2.2:{WEB}"
+BUSY = "update: something is going on already"
 BIG = "BIG.BIN"  # a new file, large enough to stop and break its download
 
 
@@ -107,9 +108,19 @@ class Machine(updatetest.Machine):
             assert uitest.boot(self.link, 240) is None, "no desktop"
 
     def says(self, line, text, limit=90):
-        at = len(self.serial())
-        self.link.send("run " + line)
-        self.until(text, at, limit)
+        """Run `line` and wait for `text`. Says the system that it is still at something (a busy
+        PC finishes the last step later), ask again: until `limit`, and it must end by itself."""
+        at, end = len(self.serial()), time.time() + limit
+        while True:
+            self.link.send("run " + line)
+            while text not in self.serial()[at:] and BUSY not in self.serial()[at:]:
+                assert self.qemu.proc.poll() is None, f"it restarted before '{text}'"
+                assert time.time() < end, f"no '{text}' but:\n{self.serial()[at:]}"
+                time.sleep(0.1)
+            if text in self.serial()[at:]:
+                return
+            time.sleep(1)
+            at = len(self.serial())
 
     def until(self, text, at=0, limit=90, every=0.1):
         end = time.time() + limit

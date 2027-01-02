@@ -2777,6 +2777,7 @@ fn auto_connect() {
     let mut keys = load_keys();
     keys.retain(|(s, _)| options(s).auto);
     if keys.is_empty() {
+        first_look();
         return;
     }
     for (attempt, wait_s) in [0u64, 5, 15, 30, 60].into_iter().enumerate() {
@@ -2786,7 +2787,7 @@ fn auto_connect() {
         if WIFI.lock().as_ref().is_some_and(|w| w.link.is_some()) {
             return; // joined by hand meanwhile
         }
-        let list = match with_chip(|w| w.scan()) {
+        let list = match look() {
             Some(Ok(list)) => list,
             Some(Err(e)) => {
                 note(format!("scan for saved networks failed: {e}"));
@@ -2794,8 +2795,6 @@ fn auto_connect() {
             }
             None => return,
         };
-        *NETWORKS.lock() = list.clone();
-        SCAN_AT.store(time::uptime_ms(), Relaxed);
         // The scan list is sorted strongest first.
         let Some((bss, pmk)) = list.iter().find_map(|b| keys.iter().find(|(s, _)| *s == b.ssid).map(|(_, k)| (b.clone(), *k))) else {
             note(format!("no saved network in range ({} networks heard, try {})", list.len(), attempt + 1));
@@ -3119,6 +3118,43 @@ fn bring_up(old: Option<Wifi>) -> Result<(), String> {
 /// Networks from the last scan.
 static NETWORKS: Mutex<Vec<Bss>> = Mutex::new(Vec::new());
 
+/// A scan is under way, or comes as soon as the chip is on.
+static SCANNING: AtomicBool = AtomicBool::new(false);
+
+pub fn scanning() -> bool {
+    SCANNING.load(Relaxed)
+}
+
+/// Scan, and keep what was heard for the Wi-Fi page.
+fn look() -> Option<Result<Vec<Bss>, String>> {
+    SCANNING.store(true, Relaxed);
+    let r = with_chip(|w| w.scan());
+    if let Some(Ok(list)) = &r {
+        *NETWORKS.lock() = list.clone();
+        SCAN_AT.store(time::uptime_ms(), Relaxed);
+    }
+    SCANNING.store(false, Relaxed);
+    r
+}
+
+/// Wi-Fi was switched on and there is no network to join by itself: show what is near. The
+/// first scan after the chip started can come back empty, so up to three.
+fn first_look() {
+    for wait_s in [0u64, 3, 10] {
+        sched::sleep_ms(wait_s * 1000);
+        if OFF.load(Relaxed) || WIFI.lock().as_ref().is_none_or(|w| w.link.is_some()) {
+            break;
+        }
+        match look() {
+            Some(Ok(list)) if !list.is_empty() => return,
+            Some(Ok(_)) => note(String::from("the scan heard no network")),
+            Some(Err(e)) => note(format!("scan failed: {e}")),
+            None => break,
+        }
+    }
+    SCANNING.store(false, Relaxed);
+}
+
 /// `wifi scan`: list nearby networks (in the background; results print when done).
 pub fn scan_command() {
     match WIFI.try_lock() {
@@ -3134,16 +3170,13 @@ pub fn scan_command() {
     }
     println!("Scanning (about 5 seconds)...");
     sched::spawn(|| {
-        let result = with_chip(|w| w.scan());
-        match result {
+        match look() {
             Some(Ok(list)) => {
                 println!("wifi: {} networks", list.len());
                 for b in &list {
                     let name = if b.ssid.is_empty() { "(hidden)" } else { b.ssid.as_str() };
                     println!("  {:>4} dBm  ch {:>3}  {:<5} {}  {}", b.rssi, b.channel, b.security, mac_str(&b.bssid), name);
                 }
-                *NETWORKS.lock() = list;
-                SCAN_AT.store(time::uptime_ms(), Relaxed);
             }
             Some(Err(e)) => println!("wifi: scan failed: {e}"),
             None => println!("wifi: not running"),
@@ -3174,6 +3207,7 @@ pub fn autostart() {
 pub fn command() {
     if !STARTED.swap(true, core::sync::atomic::Ordering::SeqCst) {
         println!("Starting Wi-Fi (results follow)...");
+        SCANNING.store(true, Relaxed);
         sched::spawn(|| {
             let mut ok = false;
             crate::drivers::run_here(crate::drivers::WIFI, || {
@@ -3184,6 +3218,7 @@ pub fn command() {
             if !ok {
                 let e = crate::drivers::said(crate::drivers::WIFI);
                 note(format!("stopped: {e}"));
+                SCANNING.store(false, Relaxed);
                 return;
             }
             auto_connect();
@@ -3510,10 +3545,7 @@ fn disconnect() {
 
 fn scan_now() {
     sched::spawn(|| {
-        if let Some(Ok(list)) = with_chip(|w| w.scan()) {
-            *NETWORKS.lock() = list;
-            SCAN_AT.store(time::uptime_ms(), Relaxed);
-        }
+        let _ = look();
     });
 }
 
@@ -3695,6 +3727,7 @@ pub fn demo() {
         bss([0x14, 0x24, 0x34, 0x44, 0x54, 0x64], "Cafe Free WiFi", 6, -81, "open"),
         bss([0x16, 0x26, 0x36, 0x46, 0x56, 0x66], "", 44, -84, "WPA2"),
     ];
+    NETWORKS.lock().extend((1..13u8).map(|i| bss([0x18, 0x28, 0x38, 0x48, 0x58, i], &format!("Flat {i}"), 11, -84 - i as i32, "WPA2")));
     SCAN_AT.store(time::uptime_ms(), Relaxed);
     STARTED.store(true, Relaxed);
     DEMO.store(true, Relaxed);

@@ -53,8 +53,10 @@ pub struct Def {
     /// What it is called in the lists of programs, and before its lines in the log.
     pub word: &'static str,
     pub tag: &'static str,
-    /// It ends after this long without a job (ms; 0: it stays).
+    /// It ends after this long without a job (ms; 0: it stays), unless `busy` says that it
+    /// still has something going.
     pub idle_ms: u64,
+    pub busy: fn() -> bool,
     /// The longest a job may take (ms), and one more second for every `per_second` bytes.
     pub job_ms: u64,
     pub per_second: u64,
@@ -295,7 +297,7 @@ fn take(f: &mut Frame) -> u64 {
                     return Some(Some((j.id, j.kind, j.len)));
                 }
             }
-            if busy == 0 && (s.old || h.def.idle_ms != 0 && now - s.last > h.def.idle_ms) {
+            if busy == 0 && (s.old || h.def.idle_ms != 0 && now - s.last > h.def.idle_ms && !(h.def.busy)()) {
                 // From here on it isn't ours any more: the next job starts another.
                 s.before = core::mem::take(&mut s.pid);
                 s.old = false;
@@ -313,7 +315,10 @@ fn take(f: &mut Frame) -> u64 {
                 }
                 return write_user(arg(f, 0), &b) as u64;
             }
-            Some(None) => return 0,
+            Some(None) => {
+                crate::println!("{} {} ended, as it has nothing to do", h.def.tag, h.exe());
+                return 0;
+            }
             None => sched::sleep_ms(if h.def.idle_ms != 0 { h.def.idle_ms / 4 } else { 60_000 }),
         }
     }

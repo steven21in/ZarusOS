@@ -1701,6 +1701,7 @@ pub fn run(line: &str) {
         "swap" => crate::swap::command(line.trim_start().strip_prefix("swap").unwrap_or("")),
         "firewall" => crate::firewall::command(line.trim_start().strip_prefix("firewall").unwrap_or("")),
         "inet" => crate::inet::command(line.trim_start().strip_prefix("inet").unwrap_or("")),
+        "stick" if words.next() == Some("files") => crate::disks::saves().iter().for_each(|l| crate::println!("{l}")),
         "stick" => crate::fat::info(),
         "scan" => crate::malscan::command(line.trim_start().strip_prefix("scan").unwrap_or("")),
         "store" => crate::store::command(line.trim_start().strip_prefix("store").unwrap_or("")),

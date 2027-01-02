@@ -4,7 +4,7 @@
 
 use super::canvas::Rect;
 use super::{Host, Link};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 /// What the kernel would say of three apps: one here and older, one new, one that doesn't fit.
 pub const LIST: &str = "\
@@ -54,12 +54,13 @@ pub struct Fake {
     /// Bytes given per call of `receive`, and whether anything answers.
     pub most: usize,
     pub away: bool,
-    calls: Vec<(String, Vec<u8>, bool)>,
+    calls: Vec<(String, VecDeque<u8>, bool)>,
     /// What came of app "id", and what `finish` answers.
     pub coming: Option<(String, Vec<u8>)>,
     pub bad: bool,
     pub said: Vec<String>,
     /// A large app: what `begin` says after the address, "size" and the lines of its files.
+    /// (Nothing said: the size of the file there.)
     pub parts: Option<String>,
     /// A connection ends after so many bytes, this many times.
     pub cuts: (usize, u32),
@@ -118,6 +119,10 @@ impl Host for Fake {
     fn begin(&mut self, id: &str) -> Result<String, String> {
         self.coming = Some((id.into(), vec![]));
         if let Some(p) = &self.parts {
+            if p.is_empty() {
+                let n = self.files[&format!("apps.test/{id}.pack")].len();
+                return Ok(format!("http://apps.test/{id}.pack {n}"));
+            }
             return Ok(format!("http://apps.test/{id}.pack {p}"));
         }
         Ok(format!("http://apps.test/{id}.exe 1000000"))
@@ -162,7 +167,7 @@ impl Host for Fake {
     }
     fn connect(&mut self, name: &str, port: u16) -> Result<u64, String> {
         assert_eq!(port, 80);
-        self.calls.push((name.into(), vec![], false));
+        self.calls.push((name.into(), VecDeque::new(), false));
         Ok(self.calls.len() as u64)
     }
     fn link(&mut self, k: u64) -> Link {
@@ -191,7 +196,8 @@ impl Host for Fake {
             }
             Some(f) => [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", f.len()).into_bytes(), f.clone()].concat(),
             None => b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_vec(),
-        };
+        }
+        .into();
         c.2 = true;
         d.len()
     }

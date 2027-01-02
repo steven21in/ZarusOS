@@ -21,6 +21,13 @@ waitfor log "IR camera on, its light at 4" 20000
 tap     @Cam(10)
 waitfor log "camera: front live view started" 20000
 expect  target Cam(3)
+# With the camera off the driver ends, and starts again for the next use.
+tap     @WinClose
+waitfor view Home
+waitfor log "camera: front live view stopped" 5000
+waitfor log "[camera] CAMDRV.EXE ended, as it has nothing to do" 60000
+run     cam live 1
+expect  log " frames shown in 1 s"
 run     cam sim off
 run     privacy forget Terminal          # (or it stays in the list of 24-privacy-confirm)
 expect  log " entries of Terminal forgotten"

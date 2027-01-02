@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 
 /// (Kept once it runs: unlocking shouldn't wait for the networks to be read. A look takes
 /// a tenth of a second on the Surface; an emulator needs seconds.)
-pub static FACE: Helper = Helper::new(Def { file: sysfiles::FACEID, word: "faceid", tag: "[face]", idle_ms: 0, job_ms: 30_000, per_second: 1 << 20, source });
+pub static FACE: Helper = Helper::new(Def { file: sysfiles::FACEID, word: "faceid", tag: "[face]", idle_ms: 0, busy: || false, job_ms: 30_000, per_second: 1 << 20, source });
 
 /// The networks (`zarus.py models`).
 pub const DET_FILE: &str = "ZARUS\\MODELS\\FACEDET.BIN";

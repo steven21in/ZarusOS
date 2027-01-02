@@ -12,9 +12,13 @@ new     One file for a USB stick to try it: write it, start from it
 new     Settings > Storage: install on the SSD, next to Windows
 new     Settings > Storage: remove it from the SSD again
 new     Malware lists update by themselves, over Wi-Fi
+better  zStore: shows how far a download is, and the time left
+fixed   From a stick: keyboard and pointer no longer wait for it
 fixed   Activity Monitor: no more CPU figures over 100%
 fixed   Wi-Fi: a wrong password is named and never saved
 fixed   Wi-Fi: a stuck chip restarts by itself
+fixed   Bluetooth and Wi-Fi lists scroll: no device is cut off
+fixed   Wi-Fi: networks show by themselves on a new stick
 better  Wi-Fi page: a gap between the switch and the button
 better  Smaller download: Windows programs are a zStore add-on
 new     Settings > About > Update: new versions over Wi-Fi, signed
@@ -24,6 +28,7 @@ new     Bluetooth: speakers can pair, and play the sound
 new     Bluetooth speakers: their buttons and volume work here
 new     A paired Bluetooth speaker reconnects when switched on
 better  A camera driver that crashes no longer stops the system
+better  The camera driver ends when the camera is off
 fixed   Bluetooth: Add device no longer disconnects the keyboard
 fixed   Pairing a speaker twice no longer blames another one
 fixed   A Bluetooth scan no longer runs far longer than it says

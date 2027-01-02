@@ -122,5 +122,5 @@ macro_rules! maths {
 
 maths! {
     atan(a) f64; ceil(a) f64; cos(a) f64; exp2(a) f64; floor(a) f64; pow(a b) f64; round(a) f64; sin(a) f64; trunc(a) f64;
-    cosf(a) f32; exp2f(a) f32; expf(a) f32; floorf(a) f32; powf(a b) f32; roundf(a) f32; sinf(a) f32;
+    atan2f(a b) f32; cosf(a) f32; exp2f(a) f32; expf(a) f32; floorf(a) f32; powf(a b) f32; roundf(a) f32; sinf(a) f32;
 }

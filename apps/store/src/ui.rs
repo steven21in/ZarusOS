@@ -144,7 +144,38 @@ pub struct App {
     large: HashMap<String, Option<Pic>>,
     small: HashMap<(String, i32, i32), Pic>,
     percent: u64,
+    pace: Pace,
+    /// Apps that brought along what they need: (app, what, its size).
+    brought: Vec<(String, String, u64)>,
     dirty: bool,
+}
+
+/// An app on its way, with what comes before it because it needs that.
+pub(crate) struct Coming {
+    /// What is fetched right now, and the how-manyth of two it is (0: there is only one).
+    pub name: String,
+    pub step: u8,
+    /// Bytes of all of it (0 of 0: it waits for other apps).
+    pub at: u64,
+    pub size: u64,
+    /// What is fetched right now has come and is looked at.
+    pub checks: bool,
+}
+impl Coming {
+    pub fn percent(&self) -> u64 {
+        self.at.min(self.size) * 100 / self.size.max(1)
+    }
+}
+
+/// How fast bytes come: measured about once a second.
+#[derive(Default)]
+struct Pace {
+    id: String,
+    since: u64,
+    time: u64,
+    at: u64,
+    /// Bytes a second.
+    speed: f32,
 }
 
 struct Board<'a>(&'a mut dyn Host);
@@ -193,6 +224,8 @@ impl App {
             large: HashMap::new(),
             small: HashMap::new(),
             percent: 0,
+            pace: Pace::default(),
+            brought: vec![],
             dirty: true,
         };
         a.wanted = host.page();
@@ -300,8 +333,14 @@ impl App {
                 let Some(i) = self.item(n).cloned() else { return };
                 if i.can_update() || i.can_install() {
                     self.errors.remove(&i.id);
+                    self.brought.retain(|b| b.0 != i.id);
                     if !i.needs.is_empty() {
                         self.errors.remove(&i.needs);
+                        let size = self.apps.items.iter().find(|o| o.id == i.needs).map_or(0, |o| o.size);
+                        // (One that the person asked for before goes on when this app is stopped.)
+                        if self.fetch.app(&i.needs).is_none() {
+                            self.brought.push((i.id.clone(), i.needs.clone(), size));
+                        }
                         self.fetch.want_app(&i.needs);
                     }
                     self.fetch.want_app(&i.id);
@@ -311,7 +350,12 @@ impl App {
             }
             Act::Stop(n) => {
                 if let Some(id) = self.item(n).map(|i| i.id.clone()) {
-                    self.fetch.stop(host, &id);
+                    // What it brought along isn't wanted then either, and what needs it can't come.
+                    let with: Vec<String> = self.brought.iter().filter(|b| b.0 == id || b.1 == id).map(|b| if b.0 == id { b.1.clone() } else { b.0.clone() }).collect();
+                    for o in with.iter().chain([&id]) {
+                        self.fetch.stop(host, o);
+                    }
+                    self.brought.retain(|b| b.0 != id && b.1 != id);
                 }
             }
             Act::Before(n) => {
@@ -383,6 +427,48 @@ impl App {
         }
     }
 
+    /// How far app `id` is, with what it brought along.
+    pub(crate) fn coming(&self, id: &str) -> Option<Coming> {
+        let own = self.fetch.app(id)?;
+        let name = |id: &str| self.apps.items.iter().find(|i| i.id == id).map_or(String::new(), |i| i.name.clone());
+        let c = |id: &str, step, at, size, part: (u64, u64)| Some(Coming { name: name(id), step, at, size, checks: part.1 > 0 && part.0 >= part.1 });
+        let Some((_, first, size)) = self.brought.iter().find(|b| b.0 == id) else { return c(id, 0, own.0, own.1, own) };
+        let all = |own: u64, first: u64| first + if own > 0 { own } else { self.apps.items.iter().find(|i| i.id == id).map_or(0, |i| i.size) };
+        match self.fetch.app(first) {
+            Some((0, 0)) => c(first, 1, 0, 0, (0, 0)),
+            Some(f) => c(first, 1, f.0, all(0, f.1), f),
+            None => c(id, 2, size + own.0, all(own.1, *size), own),
+        }
+    }
+
+    /// "about 3 min left", once it is known how fast it comes.
+    pub(crate) fn time_left(&self, c: &Coming) -> Option<String> {
+        if self.pace.speed < 1.0 || self.pace.time < self.pace.since + 4000 || c.size == 0 {
+            return None;
+        }
+        let s = (c.size.saturating_sub(c.at)) as f32 / self.pace.speed;
+        Some(match s as u64 {
+            0..=50 => "less than a minute left".into(),
+            s @ 51..=3599 => format!("about {} min left", (s + 30) / 60),
+            s => format!("about {} h left", (s + 1800) / 3600),
+        })
+    }
+
+    fn keep_pace(&mut self, now: u64) {
+        let Some((id, at)) = self.apps.items.iter().find_map(|i| self.fetch.app(&i.id).filter(|f| f.1 > 0).map(|f| (i.id.clone(), f.0))) else {
+            return self.pace = Pace::default();
+        };
+        let p = &mut self.pace;
+        if p.id != id || at < p.at {
+            // (The next app comes as fast as the one before it.)
+            *p = Pace { id, since: if p.speed > 0.0 { p.since } else { now }, time: now, at, speed: p.speed };
+        } else if now >= p.time + 1000 {
+            let speed = (at - p.at) as f32 * 1000.0 / (now - p.time) as f32;
+            p.speed = if p.speed > 0.0 { p.speed * 0.85 + speed * 0.15 } else { speed };
+            (p.time, p.at, self.dirty) = (now, at, true);
+        }
+    }
+
     pub fn tick(&mut self, host: &mut dyn Host) {
         let now = host.now();
         if now >= self.looked + LOOK_MS {
@@ -394,7 +480,9 @@ impl App {
         }
         if let Some(d) = self.fetch.step(host) {
             self.done(host, d);
+            self.brought.retain(|b| self.fetch.app(&b.0).is_some());
         }
+        self.keep_pace(now);
         let percent = self.apps.items.iter().filter_map(|i| self.fetch.app(&i.id)).map(|(a, b)| a * 200 / b.max(1)).sum();
         if percent != self.percent {
             (self.percent, self.dirty) = (percent, true);

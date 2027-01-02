@@ -45,6 +45,31 @@ fn main() {
         a.command(h, Cmd::Updates);
         a.tap(h, Act::Main(0));
     });
+    // Daybreak and what it needs, on the way.
+    let two = |a: &mut App, h: &mut Fake, ticks: usize| {
+        h.parts = Some(String::new());
+        h.report = h.report.replacen("app editor\nname Text Editor\nline Write and code, with find in files\n", "app daybreak\nname Daybreak\nneeds wine\nline A private web browser that blocks ads and trackers\n", 1).replacen("here 1.0.1\n", "", 1).replacen("back 1.0.0\n", "", 1).replacen("size 900000", "size 167400000\nroom 352000000", 1)
+            + "app wine\nname Windows programs\nline An add-on to run programs made for Windows\nversion 9.0\nsize 37700000\naddon 1\n";
+        h.report = h.report.replacen("about For notes and for code.", "about Blocks ads, trackers and cookie banners, and keeps your passwords on this device.", 1);
+        for (n, size) in [("daybreak", 167_400_000), ("wine", 37_700_000)] {
+            h.files.insert(format!("apps.test/{n}.pack"), vec![7; size]);
+        }
+        h.now += 2000;
+        a.tick(h);
+        a.command(h, Cmd::All);
+        a.tap(h, Act::Main(1));
+        for _ in 0..ticks {
+            a.tick(h);
+            h.now += 20;
+        }
+    };
+    for (name, ticks) in [("needed-page", 100), ("coming-page", 1700)] {
+        shot(name, big, &|a, h| {
+            two(a, h, ticks);
+            a.tap(h, Act::App(1));
+        });
+    }
+    shot("coming-list", big, &|a, h| two(a, h, 100));
     shot("refused", big, &|a, h| {
         h.bad = true;
         a.command(h, Cmd::Updates);
@@ -75,8 +100,16 @@ fn main() {
     shot("nothing", big, &|a, h| "x".chars().for_each(|c| a.key(h, c)));
     shot("closed", big, &|_, h| h.open = false);
     shot("narrow", (860, 1000), &|a, h| a.tap(h, Act::App(0)));
+    shot("narrow-coming", (860, 1000), &|a, h| {
+        two(a, h, 100);
+        a.tap(h, Act::App(1));
+    });
     shot("narrow-home", (860, 1000), &|_, _| {});
     look::set(0x0A84FF | 1 << 24);
     shot("light", big, &|_, _| {});
+    shot("light-coming", big, &|a, h| {
+        two(a, h, 1700);
+        a.tap(h, Act::App(1));
+    });
     shot("light-page", big, &|a, h| a.tap(h, Act::App(0)));
 }

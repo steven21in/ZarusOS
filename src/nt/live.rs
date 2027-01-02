@@ -30,6 +30,38 @@ const REST_MS: u64 = 30_000;
 const IDLE_MS: u64 = 60_000;
 const IDLE_BYTES: u64 = 64 << 20;
 
+/// How much of the web's files a browser may think there is room for, in memory (`fleeting`).
+/// Chromium takes eight tenths of what is free, and 80 MB at most.
+const ROOM: u64 = 100 << 20;
+
+/// Is this in the folder where Chromium keeps what it fetched, in case it needs it again, and
+/// did we start from a USB stick? Then it stays in memory and never goes to the disk. Every
+/// video that was watched was written to the stick as it played (60 MB of video: 81 MB in
+/// 190 saves), and everything else on a cheap stick waited for that.
+fn fleeting(path: &str) -> bool {
+    let p = path.to_ascii_lowercase();
+    p.split_once("\\cache\\").is_some_and(|(_, in_it)| in_it.split('\\').next().is_some_and(|f| f.contains("cache_data"))) && crate::user::files::on_usb()
+}
+
+/// The room there is for files in the folder `path`, if that isn't what the disk has.
+pub fn room_in(path: &str) -> Option<u64> {
+    fleeting(path).then(|| ROOM.min(crate::memory::paging::free_bytes() / 4))
+}
+
+/// Memory is short: what was kept of the web's files goes, unless a browser uses it. Returns
+/// how many bytes that gives back.
+pub fn forget_web_files() -> u64 {
+    let gone: Vec<Arc<Live>> = with_files(|m| {
+        let keys: Vec<String> = m.iter().filter(|(_, l)| l.fleeting()).map(|(k, _)| k.clone()).collect();
+        // (All or none: they belong together.)
+        if keys.iter().any(|k| !unused(&m[k])) {
+            return Vec::new();
+        }
+        keys.iter().filter_map(|k| m.remove(k)).collect()
+    });
+    gone.iter().map(|l| l.size()).sum()
+}
+
 struct State {
     size: u64,
     dirty: bool,
@@ -146,6 +178,11 @@ pub fn load(path: &str, first: u32, size: u32) -> Result<Arc<Live>, Status> {
         l.gone.store(true, Ordering::SeqCst);
         with_files(|m| m.remove(&key(path)));
     }
+    if r.is_ok() && l.fleeting() && key(path).ends_with("\\index") && crate::user::files::delete_path(path).is_ok() {
+        // (From before they stayed in memory: without it the next start begins with none,
+        // instead of with a list of files as they once were.)
+        l.state(|s| (s.disk, s.dirty) = (None, true));
+    }
     l.busy.store(false, Ordering::SeqCst);
     r.map(|_| l)
 }
@@ -165,6 +202,15 @@ impl Live {
 
     pub fn path(&self) -> String {
         interrupts::without_interrupts(|| self.path.lock().clone())
+    }
+
+    fn fleeting(&self) -> bool {
+        fleeting(&self.path())
+    }
+
+    /// Has it changes for the disk?
+    fn to_save(&self) -> bool {
+        self.dirty() && !self.fleeting()
     }
 
     fn changed(&self, s: &mut State) {
@@ -327,6 +373,9 @@ impl Live {
     }
 
     fn save_taken(&self) {
+        if self.fleeting() {
+            return;
+        }
         let Some(size) = self.state(|s| core::mem::take(&mut s.dirty).then_some(s.size)) else { return };
         if self.gone.load(Ordering::SeqCst) {
             return;
@@ -464,7 +513,7 @@ pub fn list_folder(dir: &str) -> Result<Vec<crate::fat::DirEntry>, u32> {
 /// Before the folder `dir` is changed on the disk: save the new files in it.
 fn sync_folder(dir: &str) {
     let pre = key(dir) + "\\";
-    let new: Vec<Arc<Live>> = with_files(|m| m.iter().filter(|(k, l)| k.starts_with(&pre) && l.dirty()).map(|(_, l)| l.clone()).collect());
+    let new: Vec<Arc<Live>> = with_files(|m| m.iter().filter(|(k, l)| k.starts_with(&pre) && l.to_save()).map(|(_, l)| l.clone()).collect());
     for l in new {
         l.save();
     }
@@ -472,7 +521,7 @@ fn sync_folder(dir: &str) {
 
 /// Save every change now.
 pub fn sync() {
-    let all: Vec<Arc<Live>> = with_files(|m| m.values().filter(|l| l.dirty()).cloned().collect());
+    let all: Vec<Arc<Live>> = with_files(|m| m.values().filter(|l| l.to_save()).cloned().collect());
     for l in all {
         l.save();
     }
@@ -493,7 +542,7 @@ fn keep() {
     loop {
         crate::sched::sleep_ms(SETTLE_MS / 2);
         let now = crate::time::uptime_ms();
-        let due: Vec<Arc<Live>> = with_files(|m| m.values().filter(|l| l.state(|s| s.dirty && now >= s.rest && (now - s.changed >= SETTLE_MS || now - s.since >= LATEST_MS))).cloned().collect());
+        let due: Vec<Arc<Live>> = with_files(|m| m.values().filter(|l| l.state(|s| s.dirty && now >= s.rest && (now - s.changed >= SETTLE_MS || now - s.since >= LATEST_MS)) && !l.fleeting()).cloned().collect());
         for l in due {
             l.save();
         }

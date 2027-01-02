@@ -14,6 +14,7 @@ machine resets, so every start is a run of its own here. Logs: target/updatetest
 import os
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -461,6 +462,49 @@ def swap(m):
     link.sock.close()
 
 
+def slow_stick(m):
+    """A stick as slow to write as a cheap one. While a program writes to it, what else is on USB
+    (here the network, on the Surface the Bluetooth keyboard) goes on as if nobody did."""
+    m.drive[1] += ",throttling.iops-write=15"
+    m.on()
+    m.wait(UP)
+    link = uitest.Link("127.0.0.1", PORT)
+    assert uitest.boot(link, 240) is None, "no desktop"
+    link.run("open 0")
+    time.sleep(8)
+    ask = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def answers(seconds):
+        """How long the system takes to answer: the middle one of many tries, in ms."""
+        took, end = [], time.time() + seconds
+        while time.time() < end:
+            since = time.time()
+            ask.sendto(b"uistate", ("127.0.0.1", PORT))
+            ask.settimeout(8)
+            ask.recvfrom(65536)
+            took.append((time.time() - since) * 1000)
+            ask.settimeout(0.05)  # the rest of it
+            try:
+                while True:
+                    ask.recvfrom(65536)
+            except TimeoutError:
+                pass
+        return sorted(took)[len(took) // 2]
+
+    quiet = answers(5)
+    for ch in "cp /zarus/draw.exe /copy.exe\n":
+        m.qemu.key("ret" if ch == "\n" else uitest.KEYS.get(ch, ch), 30)
+        time.sleep(0.15)
+    busy = answers(6)
+    end = time.time() + 60
+    while (m.get("COPY.EXE") or b"") != m.get("ZARUS/DRAW.EXE"):
+        assert time.time() < end, "the copy isn't what was copied"
+        time.sleep(2)
+    print(f"an answer takes {quiet:.0f} ms, {busy:.0f} ms while the stick writes")
+    assert busy < quiet + 25, f"an answer takes {busy:.0f} ms while the stick writes, {quiet:.0f} ms otherwise"
+    link.sock.close()
+
+
 def driver(fault, *then):
     """A driver that comes after the desktop goes wrong (src/drivers.rs): the desktop is there
     all the same, and keeps answering."""
@@ -502,6 +546,7 @@ CASES = {
     "cut-starter": cut("installing the starter"),
     "big-files": big_files,
     "swap": swap,
+    "slow-stick": slow_stick,
 }
 try:
     import oldnames  # (not in the public copy)

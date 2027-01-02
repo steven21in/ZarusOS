@@ -272,3 +272,48 @@ fn what_an_app_needs_comes_before_it_and_an_add_on_is_never_opened() {
     a.act_for_test(&mut h, Act::Main(3));
     assert!(!h.said.iter().any(|s| s == "open tools"));
 }
+
+#[test]
+fn what_is_needed_and_the_app_are_one_download_to_look_at() {
+    let start = || {
+        let (mut a, mut h) = new();
+        h.report = crate::fake::LIST.replace("app editor\n", "app editor\nneeds tools\n").replace("size 900000", "size 1000000") + "app tools\nname Tools\nversion 1.0.0\nsize 1000000\naddon 1\n";
+        h.files.insert("apps.test/tools.exe".into(), vec![7; 1_000_000]);
+        h.now += 60_000;
+        run(&mut a, &mut h, 5);
+        h.most = 10_000;
+        h.said.clear();
+        a.tap(&mut h, Act::Page(1));
+        a.tap(&mut h, Act::App(1));
+        a.tap(&mut h, Act::Main(1));
+        (a, h)
+    };
+    let (mut a, mut h) = start();
+    let (mut last, mut steps) = (0, vec![]);
+    for _ in 0..400 {
+        a.tick(&mut h);
+        h.now += 100;
+        let Some(c) = a.coming("editor") else { break };
+        assert!(c.percent() >= last && c.percent() <= 100, "{} after {last}", c.percent());
+        last = c.percent();
+        if c.at == 0 {
+            continue;
+        }
+        assert_eq!((c.size, c.name.as_str()), (2_000_000, if c.step == 1 { "Tools" } else { "Text Editor" }));
+        assert!(if c.step == 1 { c.percent() <= 50 } else { c.percent() >= 50 }, "{} {}", c.step, c.percent());
+        if h.now % 1000 == 0 {
+            steps.push(a.time_left(&c));
+        }
+    }
+    assert!(last > 90 && steps.iter().flatten().any(|s| s == "less than a minute left"), "{last} {steps:?}");
+    assert_eq!(h.said, ["finish tools 1000000", "finish editor 1000000"]);
+    // Stop ends both, from either one's page.
+    for k in [1, 3] {
+        let (mut a, mut h) = start();
+        run(&mut a, &mut h, 20);
+        a.act_for_test(&mut h, Act::Stop(k));
+        run(&mut a, &mut h, 300);
+        assert!(a.coming("editor").is_none() && a.coming("tools").is_none());
+        assert!(!h.said.iter().any(|s| s.starts_with("finish")), "{:?}", h.said);
+    }
+}
