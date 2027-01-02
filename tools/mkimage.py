@@ -8,6 +8,8 @@ r"""Make the file people write to a USB stick to try Zarus OS and install it (an
              (the signed ones in zStore), Face ID's networks and, where the browser is in
              this repository, its engine (`zarus.py models`, `engine`)
 --no-build   use the kernel already in target/image/
+--update     also a .zip of just the system's files, to unpack onto a stick that has Zarus OS on
+             it already (replacing what is there): settings, files and installed apps stay
 
 Only the Python standard library is needed, plus Rust for the kernel, which is built without
 the development console. What the building PC knows (its trusted publishers, its user name)
@@ -69,7 +71,11 @@ def build():
         flags = re.search(r"^rustflags = \[(.*)\]", f.read(), re.M).group(1)
     flags = [m.replace('\\"', '"') for m in re.findall(r'"((?:[^"\\]|\\.)*)"', flags)]
     home = os.environ.get("CARGO_HOME") or os.path.join(os.path.expanduser("~"), ".cargo")
-    flags += [f"--remap-path-prefix={home}=cargo", f"--remap-path-prefix={ROOT}=src", "-Clink-arg=/PDBALTPATH:kernel.pdb"]
+    # (The standard library's own code names the folder Rust is installed in. The last one
+    # that fits counts; the person's own folder is there for whatever else is in it.)
+    rust = subprocess.run(["rustc", "--print", "sysroot"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+    flags += [f"--remap-path-prefix={os.path.expanduser('~')}=home", f"--remap-path-prefix={home}=cargo", f"--remap-path-prefix={rust}=rust", f"--remap-path-prefix={ROOT}=src", "-Clink-arg=/PDBALTPATH:kernel.pdb"]
+    flags.append("-Awarnings")  # they are for whoever changes the code, and look like errors here
     env = dict(os.environ, CARGO_ENCODED_RUSTFLAGS="\x1f".join(flags))
     subprocess.run(["cargo", "build", "--release", "--no-default-features", "--target-dir", folder], cwd=ROOT, env=env, check=True)
 
@@ -169,6 +175,9 @@ def look_for_leaks(files):
     bad = [f"  {n}: {what}: {m.group()[:80]!r}" for n, d in files.items() for what, p in pats.items() if (m := re.search(p, d, re.I))]
     if DEV_CONSOLE in files["EFI/BOOT/BOOTX64.EFI"]:
         bad.append("  the kernel has the development console")
+    # (Whoever builds it: on most PCs that folder has the person's name in it.)
+    if m := re.search(rb"[\\/]\.(?:rustup|cargo)[\\/]", files["EFI/BOOT/BOOTX64.EFI"]):
+        bad.append(f"  the kernel names the folder Rust is in on this PC: {m.group()!r}")
     if bad:
         sys.exit("No image made. This must not get out:\n" + "\n".join(bad))
 
@@ -459,11 +468,21 @@ def pack(iso):
     return out
 
 
+def pack_update(iso, files):
+    """A .zip to unpack onto a stick that has Zarus OS already. What it doesn't name stays."""
+    out = os.path.splitext(iso)[0] + "-update.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-o", "--out")
     ap.add_argument("--download", action="store_true")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--update", action="store_true")
     a = ap.parse_args()
     if a.download:
         download()
@@ -476,8 +495,8 @@ def main():
     look_for_leaks(files)
     size = make(out, files)
     print(f"{out}: {size / 1e6:.0f} MB, {len(files)} files")
-    out = pack(out)
-    print(f"{out}: {os.path.getsize(out) / 1e6:.0f} MB")
+    for out in [pack(out)] + ([pack_update(out, files)] if a.update else []):
+        print(f"{out}: {os.path.getsize(out) / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":

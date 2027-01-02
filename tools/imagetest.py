@@ -19,6 +19,7 @@ import struct
 import subprocess
 import sys
 import time
+import zipfile
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -332,6 +333,57 @@ def copied(m):
     m.from_ssd()
 
 
+def unpacked(m):
+    """A newer version unpacked onto a stick in use (mkimage.py --update): settings, files and
+    apps stay, also when the stick has had an update over Wi-Fi and so keeps two kernels."""
+    files = mkimage.contents(uitest.KERNEL)
+    update = os.path.join(m.out, "files")
+    with zipfile.ZipFile(mkimage.pack_update(os.path.join(m.out, "new.iso"), files)) as z:
+        z.extractall(update)
+    m.on()
+    m.link.run("wallpaper Aurora")
+    time.sleep(2)
+    m.rest()
+    m.off()
+    start = struct.unpack("<I", read_at(m.stick, 454, 4))[0]
+    at = f"{m.stick}@@{start * 512}"
+    own = os.path.join(m.out, "own.bin")
+
+    def put(data, to):
+        with open(own, "wb") as f:
+            f.write(data)
+        subprocess.run(["mcopy", "-o", "-i", at, own, to], check=True)
+
+    mine = os.urandom(3 << 20)
+    subprocess.run(["mmd", "-i", at, "::/ZARUS/APPS", "::/ZARUS/APPS/MINE-1"], check=True)
+    put(mine, "::/ZARUS/APPS/MINE-1/PART.BIN")
+    put(mine, "::/MINE.BIN")
+    for after_wifi in (False, True):
+        if after_wifi:
+            # What an update over Wi-Fi leaves: the small starter, and the kernel it picks.
+            put(files["EFI/BOOT/BOOTX64.EFI"], "::/ZARUS/KERNELA.EFI")
+            put(read(os.path.join(ROOT, "apps", "bin", "starter.efi")), "::/EFI/BOOT/BOOTX64.EFI")
+            put(b"LZSTART1 good=A phase=idle    left=0".ljust(62) + b"\r\n", "::/ZARUS/START.TXT")
+            m.on()
+            assert "started from KERNELA.EFI" in m.serial(), "not started by the starter"
+            m.rest()
+            m.off()
+        put(b"an older one", "::/ZARUS/DRAW.EXE")
+        subprocess.run(["mcopy", "-s", "-o", "-i", at, *(os.path.join(update, n) for n in os.listdir(update)), "::/"], check=True)
+        m.on()
+        log = m.serial()
+        assert "first start from this stick" not in log and "started from KERNELA.EFI" not in log, "not the kernel that was unpacked"
+        m.shot("kept")
+        m.rest()
+        m.off()
+        prefs = part_name(m.stick, start, "PREFS.TXT")
+        assert prefs and b"wallpaper=2" in prefs.replace(b" ", b""), f"the wallpaper chosen is gone: {prefs}"
+        for path, want in (("ZARUS/APPS/MINE-1/PART.BIN", mine), ("MINE.BIN", mine), ("ZARUS/DRAW.EXE", files["ZARUS/DRAW.EXE"])):
+            got = subprocess.run(["mcopy", "-i", at, f"::/{path}", "-"], check=True, capture_output=True).stdout
+            assert got == want, f"{path} isn't what it should be"
+    shutil.rmtree(update)
+
+
 def small_stick(m):
     """A stick hardly bigger than the image: it starts all the same."""
     m.on()
@@ -512,6 +564,7 @@ CASES = {
     "grows": (grows, {}),
     "small-stick": (small_stick, {"stick": 640 << 20}),
     "copied": (copied, {"free": 13 * GB}),
+    "unpacked": (unpacked, {}),
     "installs": (installs, {"free": 16 * GB}),
     "again": (again, {"free": 16 * GB}),
     "no-room": (no_room, {"free": 5 * GB}),
